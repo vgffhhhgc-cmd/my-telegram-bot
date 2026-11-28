@@ -3,25 +3,53 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import telebot
 from telebot import types
+from pymongo import MongoClient
 
 TOKEN = os.environ.get("BOT_TOKEN")
+MONGO_URI = os.environ.get("MONGO_URI")
+
 if not TOKEN:
     print("Ошибка: BOT_TOKEN не найден")
+    raise SystemExit(1)
+if not MONGO_URI:
+    print("Ошибка: MONGO_URI не найден (нужен для сохранения анкет)")
     raise SystemExit(1)
 
 bot = telebot.TeleBot(TOKEN)
 
-adults = set()  # подтвердили 18+ (после перезапуска сбросится)
-minors = set()  # нажали «Мне нет 18», доступ закрыт (после перезапуска сбросится)
+# ================= БАЗА ДАННЫХ =================
+client = MongoClient(MONGO_URI)
+db = client["dating_bot"]
+users_col = db["users"]
 
-pending_anketa = {}  # uid -> {"step": "...", "data": {...}}
-profiles = {}        # uid -> готовая анкета
+def get_user_status(uid):
+    user = users_col.find_one({"_id": uid})
+    if user:
+        return user.get("status")
+    return None
 
-ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))  # твой Telegram ID, задаётся на Render
+def set_user_status(uid, status):
+    users_col.update_one({"_id": uid}, {"$set": {"status": status}}, upsert=True)
+
+def save_profile(uid, profile_data):
+    users_col.update_one({"_id": uid}, {"$set": {"profile": profile_data}}, upsert=True)
+
+def get_profile(uid):
+    user = users_col.find_one({"_id": uid})
+    if user:
+        return user.get("profile")
+    return None
+
+def delete_user(uid):
+    users_col.delete_one({"_id": uid})
+# ===============================================
+
+pending_anketa = {}  # это оставляем в памяти, так как это временное заполнение
+
+ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
 
 TEXT_NEED_AGE = "Ты сначала возраст подтверди, деятель. /start тебе в помощь."
 TEXT_MINOR = "Ну всё, малыш, не сегодня. Иди пока мультики смотри 🙃\nВход строго 18+."
-
 
 def age_keyboard():
     kb = types.InlineKeyboardMarkup()
@@ -31,14 +59,15 @@ def age_keyboard():
     )
     return kb
 
-
 @bot.message_handler(commands=["start"])
 def start(message):
     uid = message.from_user.id
-    if uid in minors:
+    status = get_user_status(uid)
+    
+    if status == "minor":
         bot.reply_to(message, TEXT_MINOR)
         return
-    if uid in adults:
+    if status == "adult":
         bot.reply_to(
             message,
             "О, опять ты. Ну здравствуй, местная головная боль 😏\n"
@@ -51,28 +80,28 @@ def start(message):
     )
     bot.send_message(message.chat.id, text, reply_markup=age_keyboard())
 
-
 @bot.callback_query_handler(func=lambda c: c.data in ("age_yes", "age_no"))
 def age_answer(call):
     uid = call.from_user.id
-    if uid in minors:
+    status = get_user_status(uid)
+    
+    if status == "minor":
         bot.answer_callback_query(call.id)
         bot.send_message(call.message.chat.id, TEXT_MINOR)
         return
+    
     if call.data == "age_yes":
-        adults.add(uid)
+        set_user_status(uid, "adult")
         text = "Вот и славно. А теперь заходи, не ломайся 💋\nЖми /help и изучай местный дурдом."
     else:
-        minors.add(uid)
-        adults.discard(uid)
+        set_user_status(uid, "minor")
         text = TEXT_MINOR
     bot.send_message(call.message.chat.id, text)
     bot.answer_callback_query(call.id)
 
-
 @bot.message_handler(commands=["help"])
 def help_command(message):
-    if message.from_user.id not in adults:
+    if get_user_status(message.from_user.id) != "adult":
         bot.reply_to(message, TEXT_NEED_AGE)
         return
     text = (
@@ -84,23 +113,19 @@ def help_command(message):
     )
     bot.reply_to(message, text)
 
-
 @bot.message_handler(commands=["reset"])
 def reset_command(message):
     if message.from_user.id != ADMIN_ID:
-        bot.reply_to(message, TEXT_NEED_AGE if message.from_user.id not in adults else "Не понял тебя. Жми /help 🙄")
+        status = get_user_status(message.from_user.id)
+        bot.reply_to(message, TEXT_NEED_AGE if status != "adult" else "Не понял тебя. Жми /help 🙄")
         return
-    adults.discard(message.from_user.id)
-    minors.discard(message.from_user.id)
+    delete_user(message.from_user.id)
     bot.reply_to(message, "Сброшено. Жми /start и начинай заново.")
 
-
 # ================= /anketa =================
-
 def ank_start(chat_id, uid):
     pending_anketa[uid] = {"step": "name", "data": {}}
     bot.send_message(chat_id, "Для начала представься. Как тебя величать, чудо? 😏")
-
 
 def ank_gender_kb():
     kb = types.InlineKeyboardMarkup()
@@ -109,7 +134,6 @@ def ank_gender_kb():
         types.InlineKeyboardButton("Девушка", callback_data="anketa_gender_female"),
     )
     return kb
-
 
 def ank_search_kb():
     kb = types.InlineKeyboardMarkup()
@@ -120,7 +144,6 @@ def ank_search_kb():
     kb.add(types.InlineKeyboardButton("Всех", callback_data="anketa_search_all"))
     return kb
 
-
 def ank_confirm_kb():
     kb = types.InlineKeyboardMarkup()
     kb.add(
@@ -128,7 +151,6 @@ def ank_confirm_kb():
         types.InlineKeyboardButton("Нет, исправить ✏️", callback_data="anketa_edit"),
     )
     return kb
-
 
 def ank_format(data):
     gender_ru = "Парень" if data.get("gender") == "male" else "Девушка"
@@ -142,17 +164,14 @@ def ank_format(data):
         f"📝 О себе: {data.get('bio', '—')}"
     )
 
-
 @bot.message_handler(commands=["anketa"])
 def anketa_command(message):
     uid = message.from_user.id
-    if uid not in adults:
+    if get_user_status(uid) != "adult":
         bot.reply_to(message, TEXT_NEED_AGE)
         return
     ank_start(message.chat.id, uid)
 
-
-# ВОТ ЗДЕСЬ ДОБАВЛЕНО content_types=['text', 'photo']
 @bot.message_handler(content_types=['text', 'photo'], func=lambda m: m.from_user.id in pending_anketa and not (m.text or "").startswith("/"))
 def anketa_step(message):
     uid = message.from_user.id
@@ -242,7 +261,6 @@ def anketa_step(message):
             reply_markup=ank_confirm_kb(),
         )
 
-
 @bot.callback_query_handler(func=lambda c: c.data in (
     "anketa_gender_male", "anketa_gender_female",
     "anketa_search_male", "anketa_search_female", "anketa_search_all",
@@ -297,7 +315,10 @@ def anketa_callback(call):
         if step != "confirm":
             bot.answer_callback_query(call.id)
             return
-        profiles[uid] = data.copy()
+        
+        # СОХРАНЯЕМ АНКЕТУ В БАЗУ ДАННЫХ (теперь не пропадет)
+        save_profile(uid, data.copy())
+        
         pending_anketa.pop(uid, None)
         bot.send_message(call.message.chat.id, "Всё, анкета в деле. Теперь тебя точно найдут 💋")
         bot.answer_callback_query(call.id)
@@ -311,13 +332,9 @@ def anketa_callback(call):
         bot.answer_callback_query(call.id)
 
 
-# ================= /anketa end =================
-
-
-# ВОТ ЗДЕСЬ ТОЖЕ ДОБАВЛЕНО content_types=['text', 'photo']
 @bot.message_handler(content_types=['text', 'photo'], func=lambda m: True)
 def other(message):
-    if message.from_user.id not in adults:
+    if get_user_status(message.from_user.id) != "adult":
         bot.reply_to(message, TEXT_NEED_AGE)
     else:
         bot.reply_to(message, "Не понял тебя. Жми /help 🙄")
@@ -332,11 +349,9 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         return
 
-
 def run_site():
     port = int(os.environ.get("PORT", "10000"))
     HTTPServer(("0.0.0.0", port), Handler).serve_forever()
-
 
 threading.Thread(target=run_site, daemon=True).start()
 print("Бот запущен...")
