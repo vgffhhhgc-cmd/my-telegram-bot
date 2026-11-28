@@ -152,7 +152,8 @@ def anketa_command(message):
     ank_start(message.chat.id, uid)
 
 
-@bot.message_handler(func=lambda m: m.from_user.id in pending_anketa and not (m.text or "").startswith("/"))
+# ВОТ ЗДЕСЬ ДОБАВЛЕНО content_types=['text', 'photo']
+@bot.message_handler(content_types=['text', 'photo'], func=lambda m: m.from_user.id in pending_anketa and not (m.text or "").startswith("/"))
 def anketa_step(message):
     uid = message.from_user.id
     state = pending_anketa.get(uid)
@@ -313,7 +314,8 @@ def anketa_callback(call):
 # ================= /anketa end =================
 
 
-@bot.message_handler(func=lambda m: True)
+# ВОТ ЗДЕСЬ ТОЖЕ ДОБАВЛЕНО content_types=['text', 'photo']
+@bot.message_handler(content_types=['text', 'photo'], func=lambda m: True)
 def other(message):
     if message.from_user.id not in adults:
         bot.reply_to(message, TEXT_NEED_AGE)
