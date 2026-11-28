@@ -255,27 +255,39 @@ def get_search_menu(uid):
     user = get_user(uid)
     settings = user.get("search_settings", {})
     
-    txt = "╭─────── ⟡ SEARCH SETTINGS ⟡ ───────╮\n\n"
-    txt += f"01 / ГЕОЛОКАЦИЯ: {settings.get('city', 'Любая')}\n"
-    txt += f"02 / ВОЗРАСТ: {settings.get('age_min', 18)} - {settings.get('age_max', 99)}\n"
-    txt += f"03 / КОГО ИЩЕМ: {settings.get('search_gender', 'Всех')}\n"
-    txt += f"04 / ЦЕЛЬ: {settings.get('purpose', 'Любая')}\n"
-    txt += f"05 / ИНТЕРЕСЫ: {len(settings.get('interests', []))} выбрано\n"
-    txt += f"06 / ХАРАКТЕР: {len(settings.get('character', []))} выбрано\n\n"
-    txt += "╰───────────────────────────────────╯\n"
-    txt += "⚡ Настройки сохраняются автоматически.\n\n"
-    txt += "> ОЖИДАНИЕ ЦЕЛИ...\n> ВВЕДИТЕ ПАРАМЕТРЫ:"
+    purpose_str = "Любая"
+    if settings.get('purpose'):
+        purpose_str = PURPOSES.get(settings['purpose'], settings['purpose'])
+
+    # Используем HTML форматирование вместо кривых палок
+    txt = (
+        "〔 <b>SYSTEM: SEARCH MODE</b> 〕\n\n"
+        "⟡ Симпатия — дело тонкое.\n"
+        "⟡ Взаимное безумие — интереснее.\n\n"
+        "⚙️ <b>SEARCH SETTINGS</b>\n"
+        "<blockquote>"
+        f"📍 <b>01 / ГЕОЛОКАЦИЯ:</b> {settings.get('city', 'Любая')}\n"
+        f"🎂 <b>02 / ВОЗРАСТ:</b> {settings.get('age_min', 18)} - {settings.get('age_max', 99)}\n"
+        f"🔎 <b>03 / КОГО ИЩЕМ:</b> {settings.get('search_gender', 'Всех')}\n"
+        f"🎯 <b>04 / ЦЕЛЬ:</b> {purpose_str}\n"
+        f"🧩 <b>05 / ИНТЕРЕСЫ:</b> {len(settings.get('interests', []))} выбрано\n"
+        f"🎭 <b>06 / ХАРАКТЕР:</b> {len(settings.get('character', []))} выбрано\n"
+        "</blockquote>\n"
+        "⚡ <i>Настройки сохраняются автоматически.</i>\n\n"
+        "<code>> ОЖИДАНИЕ ЦЕЛИ...</code>\n"
+        "<code>> ВВЕДИТЕ ПАРАМЕТРЫ:</code>"
+    )
 
     kb = types.InlineKeyboardMarkup(row_width=2)
     kb.add(
-        types.InlineKeyboardButton("01 Гео", callback_data="s_city"),
-        types.InlineKeyboardButton("02 Возраст", callback_data="s_age"),
-        types.InlineKeyboardButton("03 Кого", callback_data="s_gender"),
-        types.InlineKeyboardButton("04 Цель", callback_data="s_purpose"),
-        types.InlineKeyboardButton("05 Интересы", callback_data="s_interests"),
-        types.InlineKeyboardButton("06 Характер", callback_data="s_character")
+        types.InlineKeyboardButton("📍 Гео", callback_data="s_city"),
+        types.InlineKeyboardButton("🎂 Возраст", callback_data="s_age"),
+        types.InlineKeyboardButton("🔎 Кого", callback_data="s_gender"),
+        types.InlineKeyboardButton("🎯 Цель", callback_data="s_purpose"),
+        types.InlineKeyboardButton("🧩 Интересы", callback_data="s_interests"),
+        types.InlineKeyboardButton("🎭 Характер", callback_data="s_character")
     )
-    kb.add(types.InlineKeyboardButton("[ ⚡ НАЙТИ СОВПАДЕНИЯ ]", callback_data="s_start"))
+    kb.add(types.InlineKeyboardButton("⚡ НАЙТИ СОВПАДЕНИЯ", callback_data="s_start"))
     return txt, kb
 
 @bot.message_handler(commands=["search"])
@@ -283,13 +295,8 @@ def search_command(message):
     uid = message.from_user.id
     if not get_profile(uid): return bot.reply_to(message, "Сначала /anketa")
     
-    txt = (
-        "〔 SYSTEM: SEARCH MODE 〕\n\n"
-        "⟡ Симпатия — дело тонкое.\n"
-        "⟡ Взаимное безумие — интереснее.\n\n"
-    )
-    settings_txt, kb = get_search_menu(uid)
-    msg = bot.send_message(message.chat.id, txt + settings_txt, reply_markup=kb)
+    txt, kb = get_search_menu(uid)
+    msg = bot.send_message(message.chat.id, txt, reply_markup=kb, parse_mode="HTML")
     pending_search[uid] = {"menu_msg_id": msg.message_id}
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("s_"))
@@ -314,7 +321,7 @@ def search_settings_callbacks(call):
         settings["search_gender"] = "Всех" if settings.get("search_gender") != "Всех" else "Парней"
         users_col.update_one({"_id": uid}, {"$set": {"search_settings": settings}})
         txt, kb = get_search_menu(uid)
-        bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb)
+        bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
         bot.answer_callback_query(call.id)
 
 @bot.message_handler(func=lambda m: m.from_user.id in pending_search and pending_search[m.from_user.id].get("action"))
@@ -336,7 +343,7 @@ def search_text_input(message):
     users_col.update_one({"_id": uid}, {"$set": {"search_settings": settings}})
     
     txt, kb = get_search_menu(uid)
-    bot.edit_message_text(txt, message.chat.id, pending_search[uid]["menu_msg_id"], reply_markup=kb)
+    bot.edit_message_text(txt, message.chat.id, pending_search[uid]["menu_msg_id"], reply_markup=kb, parse_mode="HTML")
     bot.delete_message(message.chat.id, message.message_id)
 
 # ================= ЛОГИКА ПОИСКА =================
@@ -381,19 +388,20 @@ def start_actual_search(uid, chat_id):
 
     if not valid_candidates:
         txt = (
-            "╭─────── ⌁ NO MATCHES ⌁ ───────╮\n\n"
+            "〔 <b>SYSTEM: NO MATCHES</b> 〕\n\n"
+            "<blockquote>"
             "Кажется, ты слишком хорошо знаешь,\n"
             "кого ищешь.\n\n"
-            "Подходящих анкет пока не найдено.\n\n"
-            "Можем немного ослабить фильтры?\n\n"
-            "╰──────────────────────────────╯"
+            "Подходящих анкет пока не найдено.\n"
+            "Можем немного ослабить фильтры?\n"
+            "</blockquote>"
         )
         kb = types.InlineKeyboardMarkup(row_width=1)
         kb.add(
             types.InlineKeyboardButton("⚡ РАСШИРИТЬ ПОИСК", callback_data="s_clear_filters"),
             types.InlineKeyboardButton("⚙ ИЗМЕНИТЬ НАСТРОЙКИ", callback_data="s_open_menu")
         )
-        bot.send_message(chat_id, txt, reply_markup=kb)
+        bot.send_message(chat_id, txt, reply_markup=kb, parse_mode="HTML")
         return
 
     send_candidate(chat_id, uid, valid_candidates)
@@ -408,30 +416,33 @@ def send_candidate(chat_id, uid, candidates_list):
     
     pending_search[uid] = {"queue": candidates_list}
 
-    # Красиво оформляем карточку
-    txt = "╭─────── ⟡ КАНДИДАТ ⟡ ───────╮\n\n"
-    txt += f"👤 Имя: {data.get('name')}\n"
-    txt += f"🎂 Возраст: {data.get('age')}\n"
-    txt += f"📍 Город: {data.get('city')}\n"
+    # Красивый вывод кандидата
+    txt = (
+        "〔 <b>SYSTEM: CANDIDATE FOUND</b> 〕\n\n"
+        "<blockquote>"
+        f"👤 <b>Имя:</b> {data.get('name')}\n"
+        f"🎂 <b>Возраст:</b> {data.get('age')}\n"
+        f"📍 <b>Город:</b> {data.get('city')}\n"
+    )
     
     if data.get("purpose"):
-        txt += f"🎯 Цель: {PURPOSES.get(data['purpose'], data['purpose'])}\n"
+        txt += f"🎯 <b>Цель:</b> {PURPOSES.get(data['purpose'], data['purpose'])}\n"
     if data.get("interests"):
         ints = [INTERESTS.get(i, i) for i in data['interests']]
-        txt += f"🧩 Интересы: {', '.join(ints)}\n"
+        txt += f"🧩 <b>Интересы:</b> {', '.join(ints)}\n"
     if data.get("character"):
         chars = [CHARACTERS.get(c, c) for c in data['character']]
-        txt += f"🎭 Характер: {', '.join(chars)}\n"
+        txt += f"🎭 <b>Характер:</b> {', '.join(chars)}\n"
         
-    txt += f"\n📝 О себе:\n{data.get('bio')}\n\n"
-    txt += "╰─────────────────────────────╯"
+    txt += f"\n📝 <b>О себе:</b>\n<i>{data.get('bio')}</i>\n"
+    txt += "</blockquote>"
 
     kb = types.InlineKeyboardMarkup()
     kb.add(
         types.InlineKeyboardButton("❤️ В симпатии", callback_data=f"like_{target['_id']}"),
         types.InlineKeyboardButton("👎 Пропустить", callback_data=f"pass_{target['_id']}")
     )
-    bot.send_photo(chat_id, data["photo"], caption=txt, reply_markup=kb)
+    bot.send_photo(chat_id, data["photo"], caption=txt, reply_markup=kb, parse_mode="HTML")
 
 @bot.callback_query_handler(func=lambda c: c.data in ("s_clear_filters", "s_open_menu"))
 def no_matches_actions(call):
@@ -443,7 +454,7 @@ def no_matches_actions(call):
         start_actual_search(uid, call.message.chat.id)
     else:
         txt, kb = get_search_menu(uid)
-        bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb)
+        bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("like_") or c.data.startswith("pass_"))
 def like_pass(call):
