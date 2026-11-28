@@ -75,8 +75,12 @@ def api_get_profile(uid):
     photo_url = None
     if data.get("photo"):
         try:
-            file_info = bot.get_file(data["photo"])
-            photo_url = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
+            # Если это фейковая анкета с URL картинкой
+            if str(data["photo"]).startswith("http"):
+                photo_url = data["photo"]
+            else:
+                file_info = bot.get_file(data["photo"])
+                photo_url = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
         except: pass
 
     return jsonify({
@@ -87,6 +91,7 @@ def api_get_profile(uid):
 # ================= КОМАНДЫ СТАРТА =================
 pending_anketa = {}
 pending_search = {}
+ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
 
 @bot.message_handler(commands=["start"])
 def start(message):
@@ -120,9 +125,38 @@ def help_command(message):
         "Ну и что мы тут застыли? Давай, не позорь меня.\n\n"
         "/anketa 💣 — расскажи, чем берёшь\n"
         "/search 🃏 — поохоться на кандидатов\n"
-        "/profile 🖤 — убедись, что выглядишь достойно"
+        "/profile 🖤 — убедись, что выглядишь достойно\n"
+        "/add_fake 🤖 — (только для админа) добавить тестовые анкеты"
     )
     bot.reply_to(message, txt)
+
+# ================= СЕКРЕТНАЯ КОМАНДА ДЛЯ ТЕСТА =================
+@bot.message_handler(commands=["add_fake"])
+def add_fake(message):
+    if message.from_user.id != ADMIN_ID and ADMIN_ID != 0:
+        return bot.reply_to(message, "Ты не админ, тебе нельзя 🤫")
+    
+    fakes = [
+        {
+            "_id": 111111111, "status": "adult",
+            "profile": {"name": "Алекс", "age": 23, "gender": "male", "search": "female", "city": "Самара", "bio": "Ищу приключения в пустоши. Люблю рок и мотоциклы.", "photo": "https://picsum.photos/400/500?random=1", "purpose": "romance", "interests": ["music", "games"], "character": ["sarcasm", "advent"]}
+        },
+        {
+            "_id": 222222222, "status": "adult",
+            "profile": {"name": "Ева", "age": 21, "gender": "female", "search": "male", "city": "Самара", "bio": "Собираю мемы и выживаю. Показываю лучшие мемы в ответ на комплименты.", "photo": "https://picsum.photos/400/500?random=2", "purpose": "serious", "interests": ["memes", "art"], "character": ["humor", "social"]}
+        },
+        {
+            "_id": 333333333, "status": "adult",
+            "profile": {"name": "Макс", "age": 25, "gender": "male", "search": "all", "city": "Москва", "bio": "Люблю гаш. Ищу кого-то, с кем можно просто поболтать.", "photo": "https://picsum.photos/400/500?random=3", "purpose": "chat", "interests": ["movies", "sport"], "character": ["calm", "easy"]}
+        },
+        {
+            "_id": 444444444, "status": "adult",
+            "profile": {"name": "Диана", "age": 19, "gender": "female", "search": "all", "city": "Казань", "bio": "Ищу компанию для путешествий и ночных прогулок.", "photo": "https://picsum.photos/400/500?random=4", "purpose": "company", "interests": ["travel", "psych"], "character": ["romantic"]}
+        }
+    ]
+    for f in fakes:
+        users_col.replace_one({"_id": f["_id"]}, f, upsert=True)
+    bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты в базу! Пиши /search и проверяй.")
 
 # ================= /profile =================
 @bot.message_handler(commands=["profile"])
@@ -259,7 +293,6 @@ def get_search_menu(uid):
     if settings.get('purpose'):
         purpose_str = PURPOSES.get(settings['purpose'], settings['purpose'])
 
-    # Используем HTML форматирование вместо кривых палок
     txt = (
         "〔 <b>SYSTEM: SEARCH MODE</b> 〕\n\n"
         "⟡ Симпатия — дело тонкое.\n"
@@ -416,7 +449,6 @@ def send_candidate(chat_id, uid, candidates_list):
     
     pending_search[uid] = {"queue": candidates_list}
 
-    # Красивый вывод кандидата
     txt = (
         "〔 <b>SYSTEM: CANDIDATE FOUND</b> 〕\n\n"
         "<blockquote>"
@@ -471,6 +503,10 @@ def like_pass(call):
         target = get_user(target_id)
         if target and uid in target.get("liked", []):
             bot.send_message(call.message.chat.id, f"🔥 БУМ! У вас взаимная симпатия с {target['profile']['name']}!")
+            # Пытаемся отправить второму юзеру (если он не фейковый)
+            try:
+                bot.send_message(target_id, f"🔥 У тебя взаимная симпатия с {get_profile(uid)['name']}!")
+            except: pass
 
     if uid in pending_search and "queue" in pending_search[uid]:
         send_candidate(call.message.chat.id, uid, pending_search[uid]["queue"])
