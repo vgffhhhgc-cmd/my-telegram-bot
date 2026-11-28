@@ -187,8 +187,12 @@ def add_fake(message):
     ]
     for f in fakes:
         users_col.replace_one({"_id": f["_id"]}, f, upsert=True)
-    users_col.update_one({"_id": message.from_user.id}, {"$unset": {"seen": ""}, "$set": {"sent_vibes": []}})
-    bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты в базу! История просмотров и вайбов очищена. Пиши /search и проверяй.")
+    
+    # Очищаем историю, чтобы можно было тестить заново
+    users_col.update_one({"_id": message.from_user.id}, {"$unset": {"seen": "", "flags_count": ""}, "$set": {"sent_vibes": []}})
+    flag_events_col.delete_many({"from_user_id": message.from_user.id})
+    
+    bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты в базу! История просмотров, вайбов и меток очищена. Пиши /search и проверяй.")
 
 # ================= /profile =================
 @bot.message_handler(commands=["profile"])
@@ -582,10 +586,15 @@ def get_candidate_view(target, uid):
         types.InlineKeyboardButton("❤️ В симпатии", callback_data=f"like_{target_id}"),
         types.InlineKeyboardButton("👎 Пропустить", callback_data=f"pass_{target_id}")
     )
-    kb.add(
-        types.InlineKeyboardButton("🎁 Отправить вайб", callback_data=f"vibe_menu_{target_id}"),
-        types.InlineKeyboardButton("🏷 Кинуть метку", callback_data=f"flag_menu_{target_id}")
-    )
+    
+    # Проверяем, кидал ли уже этот юзер метку этому кандидату
+    already_flagged = flag_events_col.find_one({"from_user_id": uid, "target_user_id": target_id})
+    
+    row2 = [types.InlineKeyboardButton("🎁 Отправить вайб", callback_data=f"vibe_menu_{target_id}")]
+    if not already_flagged:
+        row2.append(types.InlineKeyboardButton("⚫ Кинуть метку", callback_data=f"flag_menu_{target_id}"))
+        
+    kb.add(*row2)
     return txt, kb
 
 # ================= ЛОГИКА ПОИСКА =================
@@ -710,6 +719,13 @@ def build_flags_kb(target_id: int) -> types.InlineKeyboardMarkup:
 @bot.callback_query_handler(func=lambda c: c.data.startswith("flag_menu_"))
 def flag_menu(call):
     target_id = int(call.data.split("_")[2])
+    uid = call.from_user.id
+    
+    # Проверка: кидал ли уже?
+    already = flag_events_col.find_one({"from_user_id": uid, "target_user_id": target_id})
+    if already:
+        return bot.answer_callback_query(call.id, "Ты уже вынес свой вердикт этому экземпляру. Одной метки достаточно.", show_alert=True)
+
     target = get_user(target_id)
     if not target:
         return bot.answer_callback_query(call.id, "Эта анкета уже удалена.", show_alert=True)
@@ -754,13 +770,14 @@ def flag_set(call):
     if sender_id == target_id:
         return bot.answer_callback_query(call.id, "Себе метку повесить нельзя.", show_alert=True)
 
-    already = flag_events_col.find_one({
+    # ЖЕСТКАЯ ПРОВЕРКА: Если уже кидал ЛЮБУЮ метку этому челу - идем лесом
+    already_any_flag = flag_events_col.find_one({
         "from_user_id": sender_id,
-        "target_user_id": target_id,
-        "flag_key": flag_key,
+        "target_user_id": target_id
     })
-    if already:
-        return bot.answer_callback_query(call.id, "Ты уже кидал эту метку этому юзеру.", show_alert=True)
+    
+    if already_any_flag:
+        return bot.answer_callback_query(call.id, "Ты уже вынес свой вердикт этому экземпляру. Одной метки достаточно.", show_alert=True)
 
     emoji, title, caption = FLAGS[flag_key]
 
