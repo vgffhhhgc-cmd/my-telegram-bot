@@ -200,7 +200,10 @@ def get_multi_kb(current_list, options_dict, prefix):
         check = "✅ " if k in current_list else ""
         buttons.append(types.InlineKeyboardButton(f"{check}{v}", callback_data=f"{prefix}_{k}"))
     kb.add(*buttons)
-    kb.add(types.InlineKeyboardButton("➡️ Далее", callback_data=f"{prefix}_done"))
+    kb.row(
+        types.InlineKeyboardButton("⬅️ Назад", callback_data=f"{prefix}_back"),
+        types.InlineKeyboardButton("➡️ Далее", callback_data=f"{prefix}_done")
+    )
     return kb
 
 @bot.message_handler(commands=["anketa"])
@@ -278,20 +281,36 @@ def anketa_callbacks(call):
             data["character"] = []
             kb = get_multi_kb(data["character"], CHARACTERS, "character")
             bot.edit_message_text("🎭 Твой характер (можно несколько):", call.message.chat.id, call.message.message_id, reply_markup=kb)
+        elif val == "back":
+            # Возвращаемся к выбору цели
+            state["step"] = "purpose"
+            kb = types.InlineKeyboardMarkup(row_width=1)
+            for k, v in PURPOSES.items():
+                kb.add(types.InlineKeyboardButton(v, callback_data=f"purpose_{k}"))
+            bot.edit_message_text("🎯 Цель знакомства?", call.message.chat.id, call.message.message_id, reply_markup=kb)
         else:
-            if val in data["interests"]: data["interests"].remove(val)
-            else: data["interests"].append(val)
+            if val in data["interests"]:
+                data["interests"].remove(val)
+            else:
+                data["interests"].append(val)
             bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=get_multi_kb(data["interests"], INTERESTS, "interests"))
-    
+
     elif cd.startswith("character_"):
         val = cd.split("_")[1]
         if val == "done":
             save_profile(uid, data)
             del pending_anketa[uid]
             bot.edit_message_text("✨ Анкета сохранена! Жми /search", call.message.chat.id, call.message.message_id)
+        elif val == "back":
+            # Возвращаемся к интересам
+            state["step"] = "interests"
+            kb = get_multi_kb(data.get("interests", []), INTERESTS, "interests")
+            bot.edit_message_text("🧩 Интересы (можно несколько):", call.message.chat.id, call.message.message_id, reply_markup=kb)
         else:
-            if val in data["character"]: data["character"].remove(val)
-            else: data["character"].append(val)
+            if val in data["character"]:
+                data["character"].remove(val)
+            else:
+                data["character"].append(val)
             bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=get_multi_kb(data["character"], CHARACTERS, "character"))
 
 # ================= /search (НАСТРОЙКИ) =================
@@ -343,7 +362,10 @@ def get_search_multi_kb(current_list, options_dict, prefix):
         check = "✅ " if k in current_list else ""
         buttons.append(types.InlineKeyboardButton(f"{check}{v}", callback_data=f"{prefix}_{k}"))
     kb.add(*buttons)
-    kb.add(types.InlineKeyboardButton("💾 Сохранить", callback_data=f"{prefix}_done"))
+    kb.row(
+        types.InlineKeyboardButton("⬅️ Назад", callback_data=f"{prefix}_back"),
+        types.InlineKeyboardButton("💾 Сохранить", callback_data=f"{prefix}_done")
+    )
     return kb
 
 @bot.message_handler(commands=["search"])
@@ -417,9 +439,14 @@ def search_settings_callbacks(call):
             users_col.update_one({"_id": uid}, {"$set": {"search_settings": settings}})
             txt, kb = get_search_menu(uid)
             bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
+        elif val == "back":
+            txt, kb = get_search_menu(uid)
+            bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
         else:
-            if val in settings["interests"]: settings["interests"].remove(val)
-            else: settings["interests"].append(val)
+            if val in settings["interests"]:
+                settings["interests"].remove(val)
+            else:
+                settings["interests"].append(val)
             bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=get_search_multi_kb(settings["interests"], INTERESTS, "s_int"))
 
     elif cd == "s_character":
@@ -433,9 +460,14 @@ def search_settings_callbacks(call):
             users_col.update_one({"_id": uid}, {"$set": {"search_settings": settings}})
             txt, kb = get_search_menu(uid)
             bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
+        elif val == "back":
+            txt, kb = get_search_menu(uid)
+            bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
         else:
-            if val in settings["character"]: settings["character"].remove(val)
-            else: settings["character"].append(val)
+            if val in settings["character"]:
+                settings["character"].remove(val)
+            else:
+                settings["character"].append(val)
             bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=get_search_multi_kb(settings["character"], CHARACTERS, "s_char"))
 
     elif cd == "s_back_menu":
