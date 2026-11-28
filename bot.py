@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import telebot
 from telebot import types
 from pymongo import MongoClient
+import random
 
 TOKEN = os.environ.get("BOT_TOKEN")
 MONGO_URI = os.environ.get("MONGO_URI")
@@ -44,7 +45,7 @@ def delete_user(uid):
     users_col.delete_one({"_id": uid})
 # ===============================================
 
-pending_anketa = {}  # это оставляем в памяти, так как это временное заполнение
+pending_anketa = {}  # временное заполнение
 
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
 
@@ -121,6 +122,104 @@ def reset_command(message):
         return
     delete_user(message.from_user.id)
     bot.reply_to(message, "Сброшено. Жми /start и начинай заново.")
+
+
+# ================= /profile =================
+def format_profile(uid, data):
+    # Считаем заполненность (Имя, Возраст, Город, Фото, О себе)
+    fields = ["name", "age", "city", "photo", "bio"]
+    filled = sum(1 for f in fields if data.get(f))
+    bar = "🟩" * filled + "⬜️" * (5 - filled)
+    
+    gender_ru = "Девушка" if data.get('gender') == 'female' else "Парень" if data.get('gender') == 'male' else "—"
+    search_ru = {"male": "Парни", "female": "Девушки", "all": "Все"}.get(data.get("search"), "—")
+
+    text = (
+        f"🖤 <b>ЛИЧНОЕ ДЕЛО</b>\n\n"
+        f"🆔 ID: <code>#{uid}</code>\n"
+        f"👤 Имя: {data.get('name', '—')}\n"
+        f"🎂 Возраст: {data.get('age', '—')}\n"
+        f"⚧ Пол: {gender_ru}\n"
+        f"🔎 Поиск: {search_ru}\n"
+        f"📍 Город: {data.get('city', '—')}\n\n"
+        f"📝 О себе\n"
+        f"{data.get('bio', '—')}\n\n"
+        f"⚡ Уровень заполнения\n"
+        f"{bar} ({filled}/5)"
+    )
+    return text
+
+def profile_keyboard():
+    kb = types.InlineKeyboardMarkup()
+    kb.add(
+        types.InlineKeyboardButton("📝 Редактировать", callback_data="prof_edit"),
+        types.InlineKeyboardButton("🗑 Удалить анкету", callback_data="prof_del")
+    )
+    kb.add(types.InlineKeyboardButton("🎲 Секретик", callback_data="prof_secret"))
+    return kb
+
+@bot.message_handler(commands=["profile"])
+def profile_command(message):
+    uid = message.from_user.id
+    if get_user_status(uid) != "adult":
+        bot.reply_to(message, TEXT_NEED_AGE)
+        return
+    
+    data = get_profile(uid)
+    if not data:
+        bot.reply_to(message, "А чего показывать-то? Сначала заполни анкету: /anketa")
+        return
+        
+    text = format_profile(uid, data)
+    kb = profile_keyboard()
+    
+    # Если есть фото — отправляем с фото, если нет — просто текстом
+    if data.get("photo"):
+        bot.send_photo(message.chat.id, data["photo"], caption=text, reply_markup=kb, parse_mode="HTML")
+    else:
+        bot.send_message(message.chat.id, text, reply_markup=kb, parse_mode="HTML")
+
+@bot.callback_query_handler(func=lambda c: c.data in ("prof_edit", "prof_del", "prof_del_yes", "prof_del_no", "prof_secret"))
+def profile_callbacks(call):
+    uid = call.from_user.id
+    cd = call.data
+    
+    # Убираем старые кнопки при нажатии (кроме случаев, когда мы меняем их на другие)
+    if cd not in ("prof_del", "prof_del_no"):
+        try:
+            bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=None)
+        except:
+            pass
+            
+    if cd == "prof_edit":
+        ank_start(call.message.chat.id, uid)
+        
+    elif cd == "prof_del":
+        kb = types.InlineKeyboardMarkup()
+        kb.add(
+            types.InlineKeyboardButton("✅ Да, сжечь", callback_data="prof_del_yes"),
+            types.InlineKeyboardButton("❌ Нет, оставить", callback_data="prof_del_no")
+        )
+        bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=kb)
+        
+    elif cd == "prof_del_yes":
+        delete_user(uid)
+        bot.send_message(call.message.chat.id, "🗑 Твое личное дело уничтожено. Если захочешь вернуться — жми /anketa.")
+        
+    elif cd == "prof_del_no":
+        bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=profile_keyboard())
+        
+    elif cd == "prof_secret":
+        secrets = [
+            "Твоя анкета выглядит опасно хорошо. 🔥",
+            "Секретик: 80% успеха — это просто вовремя ответить. 😉",
+            "Кто-то сегодня уже заходил на твою страницу... но это не точно. 👀",
+            "Иногда лучшие знакомства начинаются со случайного клика. 🎲",
+            "Твой уровень заполнения просто зашкаливает. Или это баг? 😏"
+        ]
+        bot.answer_callback_query(call.id, random.choice(secrets), show_alert=True)
+# ================= /profile end =================
+
 
 # ================= /anketa =================
 def ank_start(chat_id, uid):
@@ -315,10 +414,7 @@ def anketa_callback(call):
         if step != "confirm":
             bot.answer_callback_query(call.id)
             return
-        
-        # СОХРАНЯЕМ АНКЕТУ В БАЗУ ДАННЫХ (теперь не пропадет)
         save_profile(uid, data.copy())
-        
         pending_anketa.pop(uid, None)
         bot.send_message(call.message.chat.id, "Всё, анкета в деле. Теперь тебя точно найдут 💋")
         bot.answer_callback_query(call.id)
@@ -330,6 +426,7 @@ def anketa_callback(call):
         pending_anketa[uid] = {"step": "name", "data": {}}
         bot.send_message(call.message.chat.id, "Ок, начинаем заново. Для начала представься. Как тебя величать, чудо? 😏")
         bot.answer_callback_query(call.id)
+# ================= /anketa end =================
 
 
 @bot.message_handler(content_types=['text', 'photo'], func=lambda m: True)
