@@ -75,7 +75,6 @@ def api_get_profile(uid):
     photo_url = None
     if data.get("photo"):
         try:
-            # Если это фейковая анкета с URL картинкой
             if str(data["photo"]).startswith("http"):
                 photo_url = data["photo"]
             else:
@@ -125,8 +124,7 @@ def help_command(message):
         "Ну и что мы тут застыли? Давай, не позорь меня.\n\n"
         "/anketa 💣 — расскажи, чем берёшь\n"
         "/search 🃏 — поохоться на кандидатов\n"
-        "/profile 🖤 — убедись, что выглядишь достойно\n"
-        "/add_fake 🤖 — (только для админа) добавить тестовые анкеты"
+        "/profile 🖤 — убедись, что выглядишь достойно"
     )
     bot.reply_to(message, txt)
 
@@ -292,6 +290,9 @@ def get_search_menu(uid):
     purpose_str = "Любая"
     if settings.get('purpose'):
         purpose_str = PURPOSES.get(settings['purpose'], settings['purpose'])
+        
+    gender_map = {"male": "Парней", "female": "Девушек", "all": "Всех"}
+    search_gender_str = gender_map.get(settings.get('search_gender'), "Всех")
 
     txt = (
         "〔 <b>SYSTEM: SEARCH MODE</b> 〕\n\n"
@@ -301,7 +302,7 @@ def get_search_menu(uid):
         "<blockquote>"
         f"📍 <b>01 / ГЕОЛОКАЦИЯ:</b> {settings.get('city', 'Любая')}\n"
         f"🎂 <b>02 / ВОЗРАСТ:</b> {settings.get('age_min', 18)} - {settings.get('age_max', 99)}\n"
-        f"🔎 <b>03 / КОГО ИЩЕМ:</b> {settings.get('search_gender', 'Всех')}\n"
+        f"🔎 <b>03 / КОГО ИЩЕМ:</b> {search_gender_str}\n"
         f"🎯 <b>04 / ЦЕЛЬ:</b> {purpose_str}\n"
         f"🧩 <b>05 / ИНТЕРЕСЫ:</b> {len(settings.get('interests', []))} выбрано\n"
         f"🎭 <b>06 / ХАРАКТЕР:</b> {len(settings.get('character', []))} выбрано\n"
@@ -350,12 +351,32 @@ def search_settings_callbacks(call):
     elif cd == "s_age":
         bot.answer_callback_query(call.id, "Напиши возраст '18-25' в чат", show_alert=True)
         pending_search[uid]["action"] = "set_age"
+    
+    # Исправленная кнопка "Кого ищем" (выбор из кнопок)
     elif cd == "s_gender":
-        settings["search_gender"] = "Всех" if settings.get("search_gender") != "Всех" else "Парней"
+        kb = types.InlineKeyboardMarkup(row_width=3)
+        kb.add(
+            types.InlineKeyboardButton("Парней", callback_data="s_set_gender_male"),
+            types.InlineKeyboardButton("Девушек", callback_data="s_set_gender_female"),
+            types.InlineKeyboardButton("Всех", callback_data="s_set_gender_all")
+        )
+        kb.add(types.InlineKeyboardButton("⬅️ Назад", callback_data="s_back_menu"))
+        bot.edit_message_text("🔎 Кого ищем?", call.message.chat.id, call.message.message_id, reply_markup=kb)
+        
+    elif cd.startswith("s_set_gender_"):
+        val = cd.split("_")[-1]
+        settings["search_gender"] = val
         users_col.update_one({"_id": uid}, {"$set": {"search_settings": settings}})
         txt, kb = get_search_menu(uid)
         bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
-        bot.answer_callback_query(call.id)
+        
+    elif cd == "s_back_menu":
+        txt, kb = get_search_menu(uid)
+        bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
+        
+    # Заглушки для остальных кнопок (пока не настроены полностью)
+    elif cd in ("s_purpose", "s_interests", "s_character"):
+        bot.answer_callback_query(call.id, "Эта настройка пока в разработке 😉", show_alert=True)
 
 @bot.message_handler(func=lambda m: m.from_user.id in pending_search and pending_search[m.from_user.id].get("action"))
 def search_text_input(message):
@@ -390,7 +411,11 @@ def start_actual_search(uid, chat_id):
     query = {"_id": {"$nin": seen}, "status": "adult", "profile.name": {"$exists": True}}
     
     if settings.get("city"): query["profile.city"] = settings["city"]
-    if settings.get("search_gender"): query["profile.gender"] = settings["search_gender"]
+    
+    # Исправленный фильтр по полу
+    sg = settings.get("search_gender")
+    if sg in ("male", "female"):
+        query["profile.gender"] = sg
 
     candidates = list(users_col.find(query))
     
@@ -503,7 +528,6 @@ def like_pass(call):
         target = get_user(target_id)
         if target and uid in target.get("liked", []):
             bot.send_message(call.message.chat.id, f"🔥 БУМ! У вас взаимная симпатия с {target['profile']['name']}!")
-            # Пытаемся отправить второму юзеру (если он не фейковый)
             try:
                 bot.send_message(target_id, f"🔥 У тебя взаимная симпатия с {get_profile(uid)['name']}!")
             except: pass
