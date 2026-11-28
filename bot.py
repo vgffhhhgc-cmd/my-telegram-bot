@@ -777,6 +777,13 @@ def close_message(call):
 # ================= ЗАПУСК =================
 if __name__ == "__main__":
     import threading
+    bot.set_my_commands([
+        types.BotCommand("start", "Запуск / проверка входа"),
+        types.BotCommand("anketa", "Заполнить анкету"),
+        types.BotCommand("search", "Поиск кандидатов"),
+        types.BotCommand("profile", "Визитка и управление анкетой"),
+        types.BotCommand("help", "Список команд"),
+    ])
     threading.Thread(target=bot.infinity_polling, daemon=True).start()
     port = int(os.environ.get("PORT", "10000"))
     app.run(host="0.0.0.0", port=port)
