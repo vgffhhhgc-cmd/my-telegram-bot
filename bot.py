@@ -55,6 +55,15 @@ def api_get_profile(uid):
     if not data:
         return jsonify({"error": "Анкета не найдена"}), 404
     
+    # Превращаем ID фото в прямую ссылку
+    photo_url = None
+    if data.get("photo"):
+        try:
+            file_info = bot.get_file(data["photo"])
+            photo_url = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
+        except Exception as e:
+            print(f"Ошибка загрузки фото: {e}")
+
     return jsonify({
         "name": data.get("name"),
         "age": data.get("age"),
@@ -62,7 +71,7 @@ def api_get_profile(uid):
         "search": data.get("search"),
         "city": data.get("city"),
         "bio": data.get("bio"),
-        "photo": data.get("photo")
+        "photo": photo_url  # Отдаем уже готовую ссылку
     })
 
 # =========================================================
