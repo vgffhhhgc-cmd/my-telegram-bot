@@ -22,6 +22,7 @@
             max-width: 400px;
             overflow: hidden;
             box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            margin-bottom: 20px;
         }
         .photo {
             width: 100%;
@@ -62,6 +63,25 @@
             color: #c7c7cc;
             line-height: 1.5;
         }
+        /* Стили для блока с метками */
+        .flags-container {
+            margin-top: 15px;
+            margin-bottom: 15px;
+            padding: 12px;
+            background-color: #3a3a3c;
+            border-radius: 12px;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+        .flags-title {
+            color: #e5e5ea;
+            font-weight: bold;
+            margin-bottom: 4px;
+            display: block;
+        }
+        .flags-list {
+            color: #c7c7cc;
+        }
         .progress-container {
             margin-top: 20px;
         }
@@ -83,6 +103,26 @@
             font-size: 18px;
             margin-top: 50px;
         }
+        /* Кнопка закрытия */
+        .close-btn {
+            display: block;
+            width: 100%;
+            max-width: 400px;
+            padding: 15px;
+            background-color: #3a3a3c;
+            color: #ffffff;
+            text-align: center;
+            border-radius: 15px;
+            font-weight: bold;
+            font-size: 16px;
+            text-decoration: none;
+            cursor: pointer;
+            border: none;
+            margin: 0 auto;
+        }
+        .close-btn:active {
+            background-color: #2c2c2e;
+        }
     </style>
 </head>
 <body>
@@ -92,18 +132,15 @@
     </div>
 
     <script>
-        // Инициализация Telegram WebApp
         Telegram.WebApp.ready();
-        Telegram.WebApp.expand(); // Разворачиваем на весь экран
+        Telegram.WebApp.expand();
 
-        // Получаем ID пользователя из ссылки
         const urlParams = new URLSearchParams(window.location.search);
         const uid = urlParams.get('uid');
 
         if (!uid) {
             document.getElementById('app').innerHTML = '<div class="loading">Ошибка: ID не найден.</div>';
         } else {
-            // Запрашиваем данные из нашего бота
             fetch(`/api/profile/${uid}`)
                 .then(response => response.json())
                 .then(data => {
@@ -112,7 +149,6 @@
                         return;
                     }
                     
-                    // Считаем заполненность
                     let filled = 0;
                     if(data.name) filled++;
                     if(data.age) filled++;
@@ -121,49 +157,45 @@
                     if(data.bio) filled++;
                     let percent = (filled / 5) * 100;
 
-                    // Рисуем карточку
+                    // Формируем красивую строку с метками
+                    let flagsHTML = '';
+                    if (data.flags && data.flags.length > 0) {
+                        let flagsStr = data.flags.map(f => `${f.emoji} ${f.title} (${f.count})`).join(', ');
+                        flagsHTML = `
+                            <div class="flags-container">
+                                <span class="flags-title">⚫ Метки:</span>
+                                <span class="flags-list">${flagsStr}</span>
+                            </div>
+                        `;
+                    }
+
                     document.getElementById('app').innerHTML = `
                         <div class="card">
                             ${data.photo ? `<img src="${data.photo}" class="photo">` : `<div class="photo" style="display:flex;align-items:center;justify-content:center;color:#8e8e93;">Нет фото</div>`}
                             <div class="content">
                                 <h1>🖤 ЛИЧНОЕ ДЕЛО</h1>
                                 
-                                <div class="info-row">
-                                    <div class="info-label">Имя</div>
-                                    <div class="info-value">${data.name || '—'}</div>
-                                </div>
-                                <div class="info-row">
-                                    <div class="info-label">Возраст</div>
-                                    <div class="info-value">${data.age || '—'}</div>
-                                </div>
-                                <div class="info-row">
-                                    <div class="info-label">Пол</div>
-                                    <div class="info-value">${data.gender === 'male' ? 'Парень' : 'Девушка'}</div>
-                                </div>
-                                <div class="info-row">
-                                    <div class="info-label">Ищет</div>
-                                    <div class="info-value">${data.search === 'male' ? 'Парней' : data.search === 'female' ? 'Девушек' : 'Всех'}</div>
-                                </div>
-                                <div class="info-row">
-                                    <div class="info-label">Город</div>
-                                    <div class="info-value">${data.city || '—'}</div>
-                                </div>
+                                <div class="info-row"><div class="info-label">Имя</div><div class="info-value">${data.name || '—'}</div></div>
+                                <div class="info-row"><div class="info-label">Возраст</div><div class="info-value">${data.age || '—'}</div></div>
+                                <div class="info-row"><div class="info-label">Пол</div><div class="info-value">${data.gender === 'male' ? 'Парень' : 'Девушка'}</div></div>
+                                <div class="info-row"><div class="info-label">Ищет</div><div class="info-value">${data.search === 'male' ? 'Парней' : data.search === 'female' ? 'Девушек' : 'Всех'}</div></div>
+                                <div class="info-row"><div class="info-label">Город</div><div class="info-value">${data.city || '—'}</div></div>
 
-                                <div class="bio">
-                                    ${data.bio ? data.bio : 'Пользователь еще ничего о себе не написал.'}
-                                </div>
+                                <div class="bio">${data.bio ? data.bio : 'Пользователь еще ничего о себе не написал.'}</div>
+
+                                ${flagsHTML}
 
                                 <div class="progress-container">
                                     <div style="display:flex; justify-content:space-between;">
                                         <span style="color:#8e8e93;">⚡ Уровень заполнения</span>
                                         <span>${filled}/5</span>
                                     </div>
-                                    <div class="progress-bar">
-                                        <div class="progress-fill" style="width: ${percent}%;"></div>
-                                    </div>
+                                    <div class="progress-bar"><div class="progress-fill" style="width: ${percent}%;"></div></div>
                                 </div>
                             </div>
                         </div>
+                        
+                        <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
                     `;
                 })
                 .catch(err => {
@@ -172,4 +204,4 @@
         }
     </script>
 </body>
-  </html>
+</html>
