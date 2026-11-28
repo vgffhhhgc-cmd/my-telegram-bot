@@ -587,7 +587,6 @@ def get_candidate_view(target, uid):
         types.InlineKeyboardButton("👎 Пропустить", callback_data=f"pass_{target_id}")
     )
     
-    # Проверяем, кидал ли уже этот юзер метку этому кандидату
     already_flagged = flag_events_col.find_one({"from_user_id": uid, "target_user_id": target_id})
     
     row2 = [types.InlineKeyboardButton("🎁 Отправить вайб", callback_data=f"vibe_menu_{target_id}")]
@@ -731,11 +730,11 @@ def flag_menu(call):
         return bot.answer_callback_query(call.id, "Эта анкета уже удалена.", show_alert=True)
 
     txt = (
-        "〔 <b>SYSTEM: FLAG TERMINAL</b> 〕\n\n"
-        "<blockquote>"
-        "Выбери метку, которая точнее всего описывает этот экземпляр.\n"
-        "Без соплей и дипломатии."
-        "</blockquote>"
+        "⟡ <b>VERDICT MODE</b> ⟡\n\n"
+        "Ты уже посмотрел на это чудо.\n"
+        "Осталось решить, чего оно заслуживает.\n\n"
+        "<b>КАКОЙ ЯРЛЫК ПРИЦЕПИМ?</b>\n\n"
+        "<i>Помни: одна метка навсегда. Выбирай с умом.</i>"
     )
     bot.edit_message_caption(
         txt,
