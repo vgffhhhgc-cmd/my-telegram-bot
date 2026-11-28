@@ -11,13 +11,17 @@ if not TOKEN:
 
 bot = telebot.TeleBot(TOKEN)
 
-adults = set()  # кто подтвердил 18+ (после перезапуска сбросится)
+adults = set()  # подтвердили 18+ (после перезапуска сбросится)
+minors = set()  # нажали «Мне нет 18», доступ закрыт (после перезапуска сбросится)
+
+TEXT_NEED_AGE = "Ты сначала возраст подтверди, деятель. /start тебе в помощь."
+TEXT_MINOR = "Ну всё, малыш, не сегодня. Иди пока мультики смотри 🙃\nВход строго 18+."
 
 
 def age_keyboard():
     kb = types.InlineKeyboardMarkup()
     kb.add(
-        types.InlineKeyboardButton("Мне 18+ 😏", callback_data="age_yes"),
+        types.InlineKeyboardButton("Мне уже 18, отстань 😈", callback_data="age_yes"),
         types.InlineKeyboardButton("Мне нет 18", callback_data="age_no"),
     )
     return kb
@@ -25,26 +29,38 @@ def age_keyboard():
 
 @bot.message_handler(commands=["start"])
 def start(message):
-    if message.from_user.id in adults:
-        bot.reply_to(message, "О, вернулся. Скучал, да? 😏\nЖми /help, не тупи.")
+    uid = message.from_user.id
+    if uid in minors:
+        bot.reply_to(message, TEXT_MINOR)
+        return
+    if uid in adults:
+        bot.reply_to(
+            message,
+            "О, опять ты. Ну здравствуй, местная головная боль 😏\n"
+            "Жми /help, не заставляй меня повторять.",
+        )
         return
     text = (
-        "Оп, новенький 👀\n"
-        "Я бот, у меня вайб, а у тебя пока вопросы. "
-        "Тут флиртуют, подкалывают и иногда агрятся, но любя.\n"
-        "Кринж не заходит, так что без глупостей.\n"
-        "Сначала проверка: тебе 18 есть?"
+        "Так, стопэ. Новый пассажир на борту? 👀\n"
+        "Сначала возраст, потом уже будешь тут свои таланты демонстрировать."
     )
     bot.send_message(message.chat.id, text, reply_markup=age_keyboard())
 
 
 @bot.callback_query_handler(func=lambda c: c.data in ("age_yes", "age_no"))
 def age_answer(call):
+    uid = call.from_user.id
+    if uid in minors:
+        bot.answer_callback_query(call.id)
+        bot.send_message(call.message.chat.id, TEXT_MINOR)
+        return
     if call.data == "age_yes":
-        adults.add(call.from_user.id)
-        text = "Ну заходи, могнём тут всех 😏\nЖми /help, покажу, что у меня есть."
+        adults.add(uid)
+        text = "Вот и славно. А теперь заходи, не ломайся 💋\nЖми /help и изучай местный дурдом."
     else:
-        text = "Прости, малышня, пока рано 🙃\nВозвращайся, когда подрастёшь."
+        minors.add(uid)
+        adults.discard(uid)
+        text = TEXT_MINOR
     bot.send_message(call.message.chat.id, text)
     bot.answer_callback_query(call.id)
 
@@ -52,15 +68,22 @@ def age_answer(call):
 @bot.message_handler(commands=["help"])
 def help_command(message):
     if message.from_user.id not in adults:
-        bot.reply_to(message, "Сначала /start, красавчик.")
+        bot.reply_to(message, TEXT_NEED_AGE)
         return
-    bot.reply_to(message, "Команды:\n/start\n/help")
+    text = (
+        "Ну и что мы тут застыли? Давай, не позорь меня.\n\n"
+        "/anketa 💣 — расскажи, чем берёшь\n"
+        "/search 🃏 — поохоться на кандидатов\n"
+        "/matches 👀 — те, кто тоже не против\n"
+        "/profile 🖤 — убедись, что выглядишь достойно"
+    )
+    bot.reply_to(message, text)
 
 
 @bot.message_handler(func=lambda m: True)
 def other(message):
     if message.from_user.id not in adults:
-        bot.reply_to(message, "Сначала /start, без этого никак 😌")
+        bot.reply_to(message, TEXT_NEED_AGE)
     else:
         bot.reply_to(message, "Не понял тебя. Жми /help 🙄")
 
