@@ -107,6 +107,7 @@ def api_get_profile(uid):
         except Exception:
             pass
 
+    # Собираем метки
     flags_count = user.get("flags_count", {})
     top_flags = [
         {"key": k, "emoji": FLAGS[k][0], "title": FLAGS[k][1], "caption": FLAGS[k][2], "count": v}
@@ -114,10 +115,18 @@ def api_get_profile(uid):
         if v > 0 and k in FLAGS
     ]
 
+    # Собираем полученные вайбы
+    vibes_count = user.get("received_vibes", {})
+    top_vibes = [
+        {"key": k, "emoji": VIBES[k][0], "title": VIBES[k][1], "count": v}
+        for k, v in sorted(vibes_count.items(), key=lambda x: x[1], reverse=True)
+        if v > 0 and k in VIBES
+    ]
+
     return jsonify({
         "name": data.get("name"), "age": data.get("age"), "gender": data.get("gender"),
         "search": data.get("search"), "city": data.get("city"), "bio": data.get("bio"),
-        "photo": photo_url, "flags": top_flags
+        "photo": photo_url, "flags": top_flags, "vibes": top_vibes
     })
 
 # ================= КОМАНДЫ СТАРТА =================
@@ -188,8 +197,7 @@ def add_fake(message):
     for f in fakes:
         users_col.replace_one({"_id": f["_id"]}, f, upsert=True)
     
-    # Очищаем историю, чтобы можно было тестить заново
-    users_col.update_one({"_id": message.from_user.id}, {"$unset": {"seen": "", "flags_count": ""}, "$set": {"sent_vibes": []}})
+    users_col.update_one({"_id": message.from_user.id}, {"$unset": {"seen": "", "flags_count": "", "received_vibes": ""}, "$set": {"sent_vibes": []}})
     flag_events_col.delete_many({"from_user_id": message.from_user.id})
     
     bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты в базу! История просмотров, вайбов и меток очищена. Пиши /search и проверяй.")
@@ -210,13 +218,27 @@ def profile_command(message):
         key=lambda item: item[1],
         reverse=True,
     )
+    
+    vibes_count = user.get("received_vibes", {})
+    active_vibes = sorted(
+        ((k, v) for k, v in vibes_count.items() if v > 0 and k in VIBES),
+        key=lambda item: item[1],
+        reverse=True,
+    )
 
     lines = ["Твоя визитка готова. Жми кнопку ниже, чтобы посмотреть:"]
+    
     if active_flags:
         lines.append("\n🏷 <b>Повешенные метки:</b>")
         for key, cnt in active_flags[:3]:
             emoji, title, caption = FLAGS[key]
             lines.append(f"• {emoji} <b>{title}</b> ×{cnt} — <i>{caption}</i>")
+
+    if active_vibes:
+        lines.append("\n🎁 <b>Полученные вайбы:</b>")
+        for key, cnt in active_vibes[:3]:
+            emoji, title, _ = VIBES[key]
+            lines.append(f"• {emoji} <b>{title}</b> ×{cnt}")
 
     web_app_info = types.WebAppInfo(url=f"{WEBAPP_URL}/profile?uid={uid}")
     kb = types.InlineKeyboardMarkup()
@@ -720,7 +742,6 @@ def flag_menu(call):
     target_id = int(call.data.split("_")[2])
     uid = call.from_user.id
     
-    # Проверка: кидал ли уже?
     already = flag_events_col.find_one({"from_user_id": uid, "target_user_id": target_id})
     if already:
         return bot.answer_callback_query(call.id, "Ты уже вынес свой вердикт этому экземпляру. Одной метки достаточно.", show_alert=True)
@@ -769,7 +790,6 @@ def flag_set(call):
     if sender_id == target_id:
         return bot.answer_callback_query(call.id, "Себе метку повесить нельзя.", show_alert=True)
 
-    # ЖЕСТКАЯ ПРОВЕРКА: Если уже кидал ЛЮБУЮ метку этому челу - идем лесом
     already_any_flag = flag_events_col.find_one({
         "from_user_id": sender_id,
         "target_user_id": target_id
@@ -851,7 +871,11 @@ def vibe_send(call):
     if target_id in user.get("sent_vibes", []):
         return bot.answer_callback_query(call.id, "Ты уже отправлял ему знак, не будь навязчивым 🤫", show_alert=True)
 
+    # Записываем отправленный вайб
     users_col.update_one({"_id": sender_id}, {"$addToSet": {"sent_vibes": target_id}})
+    
+    # УВЕЛИЧИВАЕМ СЧЕТЧИК ПОЛУЧЕННЫХ ВАЙБОВ У ПОЛУЧАТЕЛЯ
+    users_col.update_one({"_id": target_id}, {"$inc": {f"received_vibes.{vibe_key}": 1}})
 
     emoji, name, phrase = VIBES[vibe_key]
 
