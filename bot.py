@@ -14,6 +14,8 @@ bot = telebot.TeleBot(TOKEN)
 adults = set()  # подтвердили 18+ (после перезапуска сбросится)
 minors = set()  # нажали «Мне нет 18», доступ закрыт (после перезапуска сбросится)
 
+ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))  # твой Telegram ID, задаётся на Render
+
 TEXT_NEED_AGE = "Ты сначала возраст подтверди, деятель. /start тебе в помощь."
 TEXT_MINOR = "Ну всё, малыш, не сегодня. Иди пока мультики смотри 🙃\nВход строго 18+."
 
@@ -78,6 +80,16 @@ def help_command(message):
         "/profile 🖤 — убедись, что выглядишь достойно"
     )
     bot.reply_to(message, text)
+
+
+@bot.message_handler(commands=["reset"])
+def reset_command(message):
+    if message.from_user.id != ADMIN_ID:
+        bot.reply_to(message, TEXT_NEED_AGE if message.from_user.id not in adults else "Не понял тебя. Жми /help 🙄")
+        return
+    adults.discard(message.from_user.id)
+    minors.discard(message.from_user.id)
+    bot.reply_to(message, "Сброшено. Жми /start и начинай заново.")
 
 
 @bot.message_handler(func=lambda m: True)
