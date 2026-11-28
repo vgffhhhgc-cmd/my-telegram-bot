@@ -278,11 +278,10 @@ def anketa_callbacks(call):
         val = cd.split("_")[1]
         if val == "done":
             state["step"] = "character"
-            data["character"] = []
+            data["character"] = data.get("character", [])
             kb = get_multi_kb(data["character"], CHARACTERS, "character")
             bot.edit_message_text("🎭 Твой характер (можно несколько):", call.message.chat.id, call.message.message_id, reply_markup=kb)
         elif val == "back":
-            # Возвращаемся к выбору цели
             state["step"] = "purpose"
             kb = types.InlineKeyboardMarkup(row_width=1)
             for k, v in PURPOSES.items():
@@ -293,7 +292,9 @@ def anketa_callbacks(call):
                 data["interests"].remove(val)
             else:
                 data["interests"].append(val)
-            bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=get_multi_kb(data["interests"], INTERESTS, "interests"))
+            bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id,
+                                          reply_markup=get_multi_kb(data["interests"], INTERESTS, "interests"))
+        bot.answer_callback_query(call.id)
 
     elif cd.startswith("character_"):
         val = cd.split("_")[1]
@@ -302,7 +303,6 @@ def anketa_callbacks(call):
             del pending_anketa[uid]
             bot.edit_message_text("✨ Анкета сохранена! Жми /search", call.message.chat.id, call.message.message_id)
         elif val == "back":
-            # Возвращаемся к интересам
             state["step"] = "interests"
             kb = get_multi_kb(data.get("interests", []), INTERESTS, "interests")
             bot.edit_message_text("🧩 Интересы (можно несколько):", call.message.chat.id, call.message.message_id, reply_markup=kb)
@@ -311,7 +311,9 @@ def anketa_callbacks(call):
                 data["character"].remove(val)
             else:
                 data["character"].append(val)
-            bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=get_multi_kb(data["character"], CHARACTERS, "character"))
+            bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id,
+                                          reply_markup=get_multi_kb(data["character"], CHARACTERS, "character"))
+        bot.answer_callback_query(call.id)
 
 # ================= /search (НАСТРОЙКИ) =================
 def get_search_menu(uid):
@@ -364,7 +366,7 @@ def get_search_multi_kb(current_list, options_dict, prefix):
     kb.add(*buttons)
     kb.row(
         types.InlineKeyboardButton("⬅️ Назад", callback_data=f"{prefix}_back"),
-        types.InlineKeyboardButton("💾 Сохранить", callback_data=f"{prefix}_done")
+        types.InlineKeyboardButton("💾 Готово", callback_data=f"{prefix}_done")
     )
     return kb
 
@@ -435,11 +437,11 @@ def search_settings_callbacks(call):
 
     elif cd.startswith("s_int_"):
         val = cd.split("_")[2]
-        if val == "done":
+        if "interests" not in settings:
+            settings["interests"] = []
+
+        if val == "done" or val == "back":
             users_col.update_one({"_id": uid}, {"$set": {"search_settings": settings}})
-            txt, kb = get_search_menu(uid)
-            bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
-        elif val == "back":
             txt, kb = get_search_menu(uid)
             bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
         else:
@@ -447,7 +449,10 @@ def search_settings_callbacks(call):
                 settings["interests"].remove(val)
             else:
                 settings["interests"].append(val)
-            bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=get_search_multi_kb(settings["interests"], INTERESTS, "s_int"))
+            users_col.update_one({"_id": uid}, {"$set": {"search_settings": settings}})
+            bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id,
+                                          reply_markup=get_search_multi_kb(settings["interests"], INTERESTS, "s_int"))
+        bot.answer_callback_query(call.id)
 
     elif cd == "s_character":
         if "character" not in settings: settings["character"] = []
@@ -456,11 +461,11 @@ def search_settings_callbacks(call):
 
     elif cd.startswith("s_char_"):
         val = cd.split("_")[2]
-        if val == "done":
+        if "character" not in settings:
+            settings["character"] = []
+
+        if val == "done" or val == "back":
             users_col.update_one({"_id": uid}, {"$set": {"search_settings": settings}})
-            txt, kb = get_search_menu(uid)
-            bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
-        elif val == "back":
             txt, kb = get_search_menu(uid)
             bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
         else:
@@ -468,7 +473,10 @@ def search_settings_callbacks(call):
                 settings["character"].remove(val)
             else:
                 settings["character"].append(val)
-            bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=get_search_multi_kb(settings["character"], CHARACTERS, "s_char"))
+            users_col.update_one({"_id": uid}, {"$set": {"search_settings": settings}})
+            bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id,
+                                          reply_markup=get_search_multi_kb(settings["character"], CHARACTERS, "s_char"))
+        bot.answer_callback_query(call.id)
 
     elif cd == "s_back_menu":
         txt, kb = get_search_menu(uid)
@@ -651,7 +659,6 @@ def vibe_menu(call):
     for key, val in VIBES.items():
         buttons.append(types.InlineKeyboardButton(val[0], callback_data=f"vibe_send_{target_id}_{key}"))
     kb.add(*buttons)
-    # Кнопка возврата к анкете
     kb.add(types.InlineKeyboardButton("⬅️ Назад к анкете", callback_data=f"vibe_back_{target_id}"))
     
     txt = (
@@ -753,7 +760,6 @@ def vibe_reply(call):
     for key, val in VIBES.items():
         buttons.append(types.InlineKeyboardButton(val[0], callback_data=f"vibe_send_{target_id}_{key}"))
     kb.add(*buttons)
-    # Кнопка отмены
     kb.add(types.InlineKeyboardButton("⬅️ Отмена", callback_data=f"vibe_view_{target_id}"))
     
     txt = (
