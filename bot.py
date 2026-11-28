@@ -28,31 +28,58 @@ def start(message):
     if message.from_user.id in adults:
         bot.reply_to(message, "О, вернулся. Скучал, да? 😏\nЖми /help, не тупи.")
         return
-    bot.send_message(
-        message.chat.id,
+    text = (
         "Оп, новенький 👀\n"
-        "Я бот, у меня вайб, а у тебя пока вопросы. Тут флиртуют, "
-        "подкалывают и иногда агрятся, но любя.\n"
+        "Я бот, у меня вайб, а у тебя пока вопросы. "
+        "Тут флиртуют, подкалывают и иногда агрятся, но любя.\n"
         "Кринж не заходит, так что без глупостей.\n"
-        "Сначала проверка: тебе 18 есть?",
-        reply_markup=age_keyboard(),
+        "Сначала проверка: тебе 18 есть?"
     )
+    bot.send_message(message.chat.id, text, reply_markup=age_keyboard())
 
 
 @bot.callback_query_handler(func=lambda c: c.data in ("age_yes", "age_no"))
 def age_answer(call):
     if call.data == "age_yes":
         adults.add(call.from_user.id)
-        bot.send_message(
-            call.message.chat.id,
-            "Ну заходи, могнём тут всех 😏\nЖми /help, покажу, что у меня есть.",
-        )
+        text = "Ну заходи, могнём тут всех 😏\nЖми /help, покажу, что у меня есть."
     else:
-        bot.send_message(
-            call.message.chat.id,
-            "Прости, малышня, пока рано 🙃\nВозвращайся, когда подрастёшь.",
-        )
+        text = "Прости, малышня, пока рано 🙃\nВозвращайся, когда подрастёшь."
+    bot.send_message(call.message.chat.id, text)
     bot.answer_callback_query(call.id)
 
 
-@bot.message_handler(commands
+@bot.message_handler(commands=["help"])
+def help_command(message):
+    if message.from_user.id not in adults:
+        bot.reply_to(message, "Сначала /start, красавчик.")
+        return
+    bot.reply_to(message, "Команды:\n/start\n/help")
+
+
+@bot.message_handler(func=lambda m: True)
+def other(message):
+    if message.from_user.id not in adults:
+        bot.reply_to(message, "Сначала /start, без этого никак 😌")
+    else:
+        bot.reply_to(message, "Не понял тебя. Жми /help 🙄")
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"ok")
+
+    def log_message(self, format, *args):
+        return
+
+
+def run_site():
+    port = int(os.environ.get("PORT", "10000"))
+    HTTPServer(("0.0.0.0", port), Handler).serve_forever()
+
+
+threading.Thread(target=run_site, daemon=True).start()
+print("Бот запущен...")
+bot.infinity_polling()
