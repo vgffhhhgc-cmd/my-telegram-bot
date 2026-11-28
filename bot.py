@@ -8,7 +8,6 @@ import random
 TOKEN = os.environ.get("BOT_TOKEN")
 MONGO_URI = os.environ.get("MONGO_URI")
 
-# ⚠️ ВСТАВЬ СЮДА СВОЮ ССЫЛКУ ИЗ RENDER (без слэша на конце!)
 WEBAPP_URL = "https://my-telegram-bot-xso1.onrender.com" 
 
 if not TOKEN or not MONGO_URI:
@@ -58,7 +57,6 @@ CHARACTERS = {
     "serious": "Серьёзный", "easy": "Лёгкий на подъём"
 }
 
-# Твои вайбы (эмодзи: [Название, Фраза])
 VIBES = {
     "ziovok": ["🥱", "ЗЕВОК", "Не перепутай с признанием в любви — человек просто охуел от увиденного."],
     "chmok": ["💋", "ЧМОК", "Не подавись от счастья, это пока только губами."],
@@ -167,7 +165,6 @@ def add_fake(message):
     ]
     for f in fakes:
         users_col.replace_one({"_id": f["_id"]}, f, upsert=True)
-    # Очищаем историю просмотров у админа, чтобы он мог их увидеть снова
     users_col.update_one({"_id": message.from_user.id}, {"$unset": {"seen": ""}, "$set": {"sent_vibes": []}})
     bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты в базу! История просмотров и вайбов очищена. Пиши /search и проверяй.")
 
@@ -467,6 +464,38 @@ def search_text_input(message):
     bot.edit_message_text(txt, message.chat.id, pending_search[uid]["menu_msg_id"], reply_markup=kb, parse_mode="HTML")
     bot.delete_message(message.chat.id, message.message_id)
 
+# ================= ВСПОМОГАТЕЛЬНАЯ ФУНКЦИЯ КАРТОЧКИ =================
+def get_candidate_view(target, uid):
+    data = target["profile"]
+    target_id = target["_id"]
+    
+    txt = (
+        "〔 <b>SYSTEM: CANDIDATE FOUND</b> 〕\n\n"
+        "<blockquote>"
+        f"👤 <b>Имя:</b> {data.get('name')}\n"
+        f"🎂 <b>Возраст:</b> {data.get('age')}\n"
+        f"📍 <b>Город:</b> {data.get('city')}\n"
+    )
+    if data.get("purpose"):
+        txt += f"🎯 <b>Цель:</b> {PURPOSES.get(data['purpose'], data['purpose'])}\n"
+    if data.get("interests"):
+        ints = [INTERESTS.get(i, i) for i in data['interests']]
+        txt += f"🧩 <b>Интересы:</b> {', '.join(ints)}\n"
+    if data.get("character"):
+        chars = [CHARACTERS.get(c, c) for c in data['character']]
+        txt += f"🎭 <b>Характер:</b> {', '.join(chars)}\n"
+        
+    txt += f"\n📝 <b>О себе:</b>\n<i>{data.get('bio')}</i>\n"
+    txt += "</blockquote>"
+
+    kb = types.InlineKeyboardMarkup()
+    kb.add(
+        types.InlineKeyboardButton("❤️ В симпатии", callback_data=f"like_{target_id}"),
+        types.InlineKeyboardButton("👎 Пропустить", callback_data=f"pass_{target_id}")
+    )
+    kb.add(types.InlineKeyboardButton("🎁 Отправить вайб", callback_data=f"vibe_menu_{target_id}"))
+    return txt, kb
+
 # ================= ЛОГИКА ПОИСКА =================
 def start_actual_search(uid, chat_id):
     user = get_user(uid)
@@ -536,37 +565,10 @@ def send_candidate(chat_id, uid, candidates_list):
         return
     
     target = candidates_list.pop(0)
-    data = target["profile"]
-    
     pending_search[uid] = {"queue": candidates_list}
 
-    txt = (
-        "〔 <b>SYSTEM: CANDIDATE FOUND</b> 〕\n\n"
-        "<blockquote>"
-        f"👤 <b>Имя:</b> {data.get('name')}\n"
-        f"🎂 <b>Возраст:</b> {data.get('age')}\n"
-        f"📍 <b>Город:</b> {data.get('city')}\n"
-    )
-    
-    if data.get("purpose"):
-        txt += f"🎯 <b>Цель:</b> {PURPOSES.get(data['purpose'], data['purpose'])}\n"
-    if data.get("interests"):
-        ints = [INTERESTS.get(i, i) for i in data['interests']]
-        txt += f"🧩 <b>Интересы:</b> {', '.join(ints)}\n"
-    if data.get("character"):
-        chars = [CHARACTERS.get(c, c) for c in data['character']]
-        txt += f"🎭 <b>Характер:</b> {', '.join(chars)}\n"
-        
-    txt += f"\n📝 <b>О себе:</b>\n<i>{data.get('bio')}</i>\n"
-    txt += "</blockquote>"
-
-    kb = types.InlineKeyboardMarkup()
-    kb.add(
-        types.InlineKeyboardButton("❤️ В симпатии", callback_data=f"like_{target['_id']}"),
-        types.InlineKeyboardButton("👎 Пропустить", callback_data=f"pass_{target['_id']}")
-    )
-    kb.add(types.InlineKeyboardButton("🎁 Отправить вайб", callback_data=f"vibe_menu_{target['_id']}"))
-    bot.send_photo(chat_id, data["photo"], caption=txt, reply_markup=kb, parse_mode="HTML")
+    txt, kb = get_candidate_view(target, uid)
+    bot.send_photo(chat_id, target["profile"]["photo"], caption=txt, reply_markup=kb, parse_mode="HTML")
 
 @bot.callback_query_handler(func=lambda c: c.data in ("s_clear_filters", "s_open_menu"))
 def no_matches_actions(call):
@@ -608,17 +610,17 @@ def vibe_menu(call):
     uid = call.from_user.id
     target_id = int(call.data.split("_")[2])
     
-    # Проверка лимита
     user = get_user(uid)
     if target_id in user.get("sent_vibes", []):
         return bot.answer_callback_query(call.id, "Ты уже отправлял ему знак, не будь навязчивым 🤫", show_alert=True)
         
-    # Сетка 3x3
     kb = types.InlineKeyboardMarkup(row_width=3)
     buttons = []
     for key, val in VIBES.items():
         buttons.append(types.InlineKeyboardButton(val[0], callback_data=f"vibe_send_{target_id}_{key}"))
     kb.add(*buttons)
+    # Кнопка возврата к анкете
+    kb.add(types.InlineKeyboardButton("⬅️ Назад к анкете", callback_data=f"vibe_back_{target_id}"))
     
     txt = (
         "⟡ <b>VIBE DELIVERY</b> ⟡\n\n"
@@ -628,6 +630,18 @@ def vibe_menu(call):
         "<i>Иногда один символ говорит больше сообщения.</i>"
     )
     bot.edit_message_caption(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_back_"))
+def vibe_back(call):
+    target_id = int(call.data.split("_")[2])
+    target = get_user(target_id)
+    
+    if not target:
+        return bot.answer_callback_query(call.id, "Эта анкета уже удалена.", show_alert=True)
+        
+    txt, kb = get_candidate_view(target, call.from_user.id)
+    bot.edit_message_caption(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
+    bot.answer_callback_query(call.id)
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_send_"))
 def vibe_send(call):
@@ -640,12 +654,10 @@ def vibe_send(call):
     if target_id in user.get("sent_vibes", []):
         return bot.answer_callback_query(call.id, "Ты уже отправлял ему знак 🤫", show_alert=True)
         
-    # Сохраняем в базу
     users_col.update_one({"_id": sender_id}, {"$addToSet": {"sent_vibes": target_id}})
     
     emoji, name, phrase = VIBES[vibe_key]
     
-    # Отправляем получателю
     try:
         kb = types.InlineKeyboardMarkup()
         kb.add(
@@ -661,12 +673,11 @@ def vibe_send(call):
         )
         bot.send_message(target_id, txt, reply_markup=kb, parse_mode="HTML")
     except:
-        pass # Если заблокировал бота
+        pass 
         
     bot.delete_message(call.message.chat.id, call.message.message_id)
     bot.send_message(call.message.chat.id, "Знак отправлен. Жди реакции 🤫")
     
-    # Возвращаем следующую анкету (если была очередь)
     if sender_id in pending_search and "queue" in pending_search[sender_id]:
         send_candidate(call.message.chat.id, sender_id, pending_search[sender_id]["queue"])
 
@@ -680,7 +691,6 @@ def vibe_view(call):
         
     bot.delete_message(call.message.chat.id, call.message.message_id)
     
-    # Показываем инкогнито
     txt = (
         "〔 <b>SYSTEM: INCOGNITO</b> 〕\n\n"
         "<blockquote>"
@@ -693,7 +703,10 @@ def vibe_view(call):
     txt += "</blockquote>"
     
     kb = types.InlineKeyboardMarkup()
-    kb.add(types.InlineKeyboardButton("🎁 Отправить в ответ", callback_data=f"vibe_reply_{sender_id}"))
+    kb.add(
+        types.InlineKeyboardButton("🎁 Отправить в ответ", callback_data=f"vibe_reply_{sender_id}"),
+        types.InlineKeyboardButton("❌ Закрыть", callback_data="close_message")
+    )
     
     bot.send_photo(call.message.chat.id, sender_data["photo"], caption=txt, reply_markup=kb, parse_mode="HTML")
     bot.answer_callback_query(call.id)
@@ -708,6 +721,8 @@ def vibe_reply(call):
     for key, val in VIBES.items():
         buttons.append(types.InlineKeyboardButton(val[0], callback_data=f"vibe_send_{target_id}_{key}"))
     kb.add(*buttons)
+    # Кнопка отмены
+    kb.add(types.InlineKeyboardButton("⬅️ Отмена", callback_data=f"vibe_view_{target_id}"))
     
     txt = (
         "⟡ <b>VIBE DELIVERY</b> ⟡\n\n"
@@ -716,6 +731,10 @@ def vibe_reply(call):
         "<b>ЧТО ОТПРАВИМ?</b>"
     )
     bot.edit_message_caption(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
+
+@bot.callback_query_handler(func=lambda c: c.data == "close_message")
+def close_message(call):
+    bot.delete_message(call.message.chat.id, call.message.message_id)
 
 # ================= ЗАПУСК =================
 if __name__ == "__main__":
