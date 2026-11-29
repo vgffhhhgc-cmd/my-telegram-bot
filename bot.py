@@ -243,7 +243,7 @@ def add_fake(message):
         if f["profile"]["gender"] == "female" or f["profile"]["search"] == "all":
             users_col.update_one({"_id": f["_id"]}, {"$addToSet": {"liked": message.from_user.id}})
     
-    bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты! История очищена, а Ева и Диана уже лайкнули тебя для теста. Пиши /search и проверяй.")
+    bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты! История очищена. Пиши /search и проверяй.")
 
 # ================= /profile =================
 @bot.message_handler(commands=["profile"])
@@ -678,6 +678,11 @@ def get_candidate_view(target, uid):
     txt += "</blockquote>"
 
     kb = types.InlineKeyboardMarkup()
+    
+    # ВОТ ТА САМАЯ НОВАЯ КНОПКА С ВИЗИТКОЙ
+    web_app_info = types.WebAppInfo(url=f"{WEBAPP_URL}/profile?uid={target_id}")
+    kb.add(types.InlineKeyboardButton("🪪 Открыть визитку", web_app=web_app_info))
+    
     kb.add(
         types.InlineKeyboardButton("❤️ В симпатии", callback_data=f"like_{target_id}"),
         types.InlineKeyboardButton("👎 Пропустить", callback_data=f"pass_{target_id}")
@@ -685,11 +690,11 @@ def get_candidate_view(target, uid):
     
     already_flagged = flag_events_col.find_one({"from_user_id": uid, "target_user_id": target_id})
     
-    row2 = [types.InlineKeyboardButton("🎁 Отправить вайб", callback_data=f"vibe_menu_{target_id}")]
+    row3 = [types.InlineKeyboardButton("🎁 Отправить вайб", callback_data=f"vibe_menu_{target_id}")]
     if not already_flagged:
-        row2.append(types.InlineKeyboardButton("⚫ Кинуть метку", callback_data=f"flag_menu_{target_id}"))
+        row3.append(types.InlineKeyboardButton("⚫ Кинуть метку", callback_data=f"flag_menu_{target_id}"))
         
-    kb.add(*row2)
+    kb.add(*row3)
     return txt, kb
 
 # ================= ЛОГИКА ПОИСКА =================
