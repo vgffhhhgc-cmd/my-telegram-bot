@@ -89,6 +89,10 @@ def index():
 def serve_profile():
     return send_from_directory('.', 'index.html')
 
+@app.route('/matches')
+def serve_matches():
+    return send_from_directory('.', 'matches.html')
+
 @app.route('/api/profile/<int:uid>')
 def api_get_profile(uid):
     user = get_user(uid)
@@ -126,6 +130,42 @@ def api_get_profile(uid):
         "search": data.get("search"), "city": data.get("city"), "bio": data.get("bio"),
         "photo": photo_url, "flags": top_flags, "vibes": top_vibes
     })
+
+@app.route('/api/matches/<int:uid>')
+def api_get_matches(uid):
+    user = get_user(uid)
+    if not user:
+        return jsonify({"error": "Пользователь не найден"}), 404
+        
+    liked = user.get("liked", [])
+    if not liked:
+        return jsonify({"matches": []})
+        
+    matches = []
+    for target_id in liked:
+        target_user = get_user(target_id)
+        if target_user and uid in target_user.get("liked", []):
+            target_data = target_user.get("profile", {})
+            photo_url = None
+            if target_data.get("photo"):
+                try:
+                    if str(target_data["photo"]).startswith("http"):
+                        photo_url = target_data["photo"]
+                    else:
+                        file_info = bot.get_file(target_data["photo"])
+                        photo_url = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
+                except: pass
+                
+            matches.append({
+                "id": target_user["_id"],
+                "name": target_data.get("name"),
+                "age": target_data.get("age"),
+                "city": target_data.get("city"),
+                "photo": photo_url,
+                "is_fake": target_user["_id"] < 1000000000
+            })
+            
+    return jsonify({"matches": matches})
 
 # ================= КОМАНДЫ СТАРТА =================
 pending_anketa = {}
@@ -199,12 +239,11 @@ def add_fake(message):
     users_col.update_one({"_id": message.from_user.id}, {"$unset": {"seen": "", "flags_count": "", "received_vibes": ""}, "$set": {"sent_vibes": [], "liked": []}})
     flag_events_col.delete_many({"from_user_id": message.from_user.id})
     
-    # Добавляем фейкам лайк на твой аккаунт для теста мэтчей!
     for f in fakes:
         if f["profile"]["gender"] == "female" or f["profile"]["search"] == "all":
             users_col.update_one({"_id": f["_id"]}, {"$addToSet": {"liked": message.from_user.id}})
     
-    bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты! История очищена, а Ева и Диана уже лайкнули тебя для теста мэтчей. Пиши /search и проверяй.")
+    bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты! История очищена, а Ева и Диана уже лайкнули тебя для теста. Пиши /search и проверяй.")
 
 # ================= /profile =================
 @bot.message_handler(commands=["profile"])
@@ -270,7 +309,6 @@ def matches_command(message):
         bot.send_message(message.chat.id, "〔 <b>SYSTEM: NO MATCHES</b> 〕\n\n<blockquote>Ты пока никого не лайкнул.\nЖми /search и ищи приключения.</blockquote>", parse_mode="HTML")
         return
 
-    # Ищем тех, кто лайкнул нас в ответ
     matches = []
     for target_id in liked:
         target_user = get_user(target_id)
@@ -281,30 +319,11 @@ def matches_command(message):
         bot.send_message(message.chat.id, "〔 <b>SYSTEM: NO MATCHES</b> 〕\n\n<blockquote>Взаимных симпатий пока нет.\nПродолжай искать, твой человек где-то рядом.</blockquote>", parse_mode="HTML")
         return
 
-    bot.send_message(message.chat.id, f"🔥 <b>У тебя {len(matches)} взаимных симпатий!</b>\n\nВот они:", parse_mode="HTML")
-    
-    for m in matches:
-        m_data = m["profile"]
-        m_id = m["_id"]
-        
-        txt = (
-            f"👤 <b>{m_data.get('name')}</b>, {m_data.get('age')}\n"
-            f"📍 {m_data.get('city')}\n"
-        )
-        
-        kb = types.InlineKeyboardMarkup()
-        # Проверяем, фейк это или реальный юзер (у фейков нет username, а tg://user их не найдет)
-        try:
-            bot.get_chat(m_id)
-            kb.add(types.InlineKeyboardButton("💬 Написать", url=f"tg://user?id={m_id}"))
-        except:
-            kb.add(types.InlineKeyboardButton("🤖 Фейковая анкета (тест)", callback_data="fake_alert"))
-            
-        bot.send_photo(message.chat.id, m_data.get("photo"), caption=txt, reply_markup=kb, parse_mode="HTML")
-
-@bot.callback_query_handler(func=lambda c: c.data == "fake_alert")
-def fake_alert(call):
-    bot.answer_callback_query(call.id, "Это фейковая анкета для теста. С реальными людьми кнопка работает!", show_alert=True)
+    txt = f"🔥 <b>У тебя {len(matches)} взаимных симпатий!</b>\n\nОткрой приложение, чтобы посмотреть их всех сразу и написать."
+    web_app_info = types.WebAppInfo(url=f"{WEBAPP_URL}/matches?uid={uid}")
+    kb = types.InlineKeyboardMarkup()
+    kb.add(types.InlineKeyboardButton("👀 Посмотреть мэтчи", web_app=web_app_info))
+    bot.send_message(message.chat.id, txt, reply_markup=kb, parse_mode="HTML")
 
 # ================= /anketa =================
 def ank_start(chat_id, uid):
@@ -927,7 +946,6 @@ def vibe_send(call):
         return bot.answer_callback_query(call.id, "Ты уже отправлял ему знак, не будь навязчивым 🤫", show_alert=True)
 
     users_col.update_one({"_id": sender_id}, {"$addToSet": {"sent_vibes": target_id}})
-    
     users_col.update_one({"_id": target_id}, {"$inc": {f"received_vibes.{vibe_key}": 1}})
 
     emoji, name, phrase = VIBES[vibe_key]
