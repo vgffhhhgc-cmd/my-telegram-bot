@@ -107,7 +107,6 @@ def api_get_profile(uid):
         except Exception:
             pass
 
-    # Собираем метки
     flags_count = user.get("flags_count", {})
     top_flags = [
         {"key": k, "emoji": FLAGS[k][0], "title": FLAGS[k][1], "caption": FLAGS[k][2], "count": v}
@@ -115,7 +114,6 @@ def api_get_profile(uid):
         if v > 0 and k in FLAGS
     ]
 
-    # Собираем полученные вайбы
     vibes_count = user.get("received_vibes", {})
     top_vibes = [
         {"key": k, "emoji": VIBES[k][0], "title": VIBES[k][1], "count": v}
@@ -166,6 +164,7 @@ def help_command(message):
         "Ну и что мы тут застыли? Давай, не позорь меня.\n\n"
         "/anketa 💣 — расскажи, чем берёшь\n"
         "/search 🃏 — поохоться на кандидатов\n"
+        "/matches 👀 — те, кто тоже не против\n"
         "/profile 🖤 — убедись, что выглядишь достойно"
     )
     bot.reply_to(message, txt)
@@ -197,10 +196,15 @@ def add_fake(message):
     for f in fakes:
         users_col.replace_one({"_id": f["_id"]}, f, upsert=True)
     
-    users_col.update_one({"_id": message.from_user.id}, {"$unset": {"seen": "", "flags_count": "", "received_vibes": ""}, "$set": {"sent_vibes": []}})
+    users_col.update_one({"_id": message.from_user.id}, {"$unset": {"seen": "", "flags_count": "", "received_vibes": ""}, "$set": {"sent_vibes": [], "liked": []}})
     flag_events_col.delete_many({"from_user_id": message.from_user.id})
     
-    bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты в базу! История просмотров, вайбов и меток очищена. Пиши /search и проверяй.")
+    # Добавляем фейкам лайк на твой аккаунт для теста мэтчей!
+    for f in fakes:
+        if f["profile"]["gender"] == "female" or f["profile"]["search"] == "all":
+            users_col.update_one({"_id": f["_id"]}, {"$addToSet": {"liked": message.from_user.id}})
+    
+    bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты! История очищена, а Ева и Диана уже лайкнули тебя для теста мэтчей. Пиши /search и проверяй.")
 
 # ================= /profile =================
 @bot.message_handler(commands=["profile"])
@@ -250,6 +254,57 @@ def profile_command(message):
 def prof_del(call):
     delete_user(call.from_user.id)
     bot.edit_message_text("🗑 Твое личное дело уничтожено.", call.message.chat.id, call.message.message_id)
+
+# ================= /matches =================
+@bot.message_handler(commands=["matches"])
+def matches_command(message):
+    uid = message.from_user.id
+    user = get_user(uid)
+    
+    if not user or not user.get("profile"):
+        bot.reply_to(message, "Сначала анкету заполни: /anketa")
+        return
+        
+    liked = user.get("liked", [])
+    if not liked:
+        bot.send_message(message.chat.id, "〔 <b>SYSTEM: NO MATCHES</b> 〕\n\n<blockquote>Ты пока никого не лайкнул.\nЖми /search и ищи приключения.</blockquote>", parse_mode="HTML")
+        return
+
+    # Ищем тех, кто лайкнул нас в ответ
+    matches = []
+    for target_id in liked:
+        target_user = get_user(target_id)
+        if target_user and uid in target_user.get("liked", []):
+            matches.append(target_user)
+
+    if not matches:
+        bot.send_message(message.chat.id, "〔 <b>SYSTEM: NO MATCHES</b> 〕\n\n<blockquote>Взаимных симпатий пока нет.\nПродолжай искать, твой человек где-то рядом.</blockquote>", parse_mode="HTML")
+        return
+
+    bot.send_message(message.chat.id, f"🔥 <b>У тебя {len(matches)} взаимных симпатий!</b>\n\nВот они:", parse_mode="HTML")
+    
+    for m in matches:
+        m_data = m["profile"]
+        m_id = m["_id"]
+        
+        txt = (
+            f"👤 <b>{m_data.get('name')}</b>, {m_data.get('age')}\n"
+            f"📍 {m_data.get('city')}\n"
+        )
+        
+        kb = types.InlineKeyboardMarkup()
+        # Проверяем, фейк это или реальный юзер (у фейков нет username, а tg://user их не найдет)
+        try:
+            bot.get_chat(m_id)
+            kb.add(types.InlineKeyboardButton("💬 Написать", url=f"tg://user?id={m_id}"))
+        except:
+            kb.add(types.InlineKeyboardButton("🤖 Фейковая анкета (тест)", callback_data="fake_alert"))
+            
+        bot.send_photo(message.chat.id, m_data.get("photo"), caption=txt, reply_markup=kb, parse_mode="HTML")
+
+@bot.callback_query_handler(func=lambda c: c.data == "fake_alert")
+def fake_alert(call):
+    bot.answer_callback_query(call.id, "Это фейковая анкета для теста. С реальными людьми кнопка работает!", show_alert=True)
 
 # ================= /anketa =================
 def ank_start(chat_id, uid):
@@ -718,9 +773,9 @@ def like_pass(call):
         users_col.update_one({"_id": uid}, {"$addToSet": {"seen": target_id, "liked": target_id}})
         target = get_user(target_id)
         if target and uid in target.get("liked", []):
-            bot.send_message(call.message.chat.id, f"🔥 БУМ! У вас взаимная симпатия с {target['profile']['name']}!")
+            bot.send_message(call.message.chat.id, f"🔥 БУМ! У вас взаимная симпатия с {target['profile']['name']}!\nПроверь /matches")
             try:
-                bot.send_message(target_id, f"🔥 У тебя взаимная симпатия с {get_profile(uid)['name']}!")
+                bot.send_message(target_id, f"🔥 У тебя взаимная симпатия с {get_profile(uid)['name']}!\nПроверь /matches")
             except: pass
 
     if uid in pending_search and "queue" in pending_search[uid]:
@@ -871,10 +926,8 @@ def vibe_send(call):
     if target_id in user.get("sent_vibes", []):
         return bot.answer_callback_query(call.id, "Ты уже отправлял ему знак, не будь навязчивым 🤫", show_alert=True)
 
-    # Записываем отправленный вайб
     users_col.update_one({"_id": sender_id}, {"$addToSet": {"sent_vibes": target_id}})
     
-    # УВЕЛИЧИВАЕМ СЧЕТЧИК ПОЛУЧЕННЫХ ВАЙБОВ У ПОЛУЧАТЕЛЯ
     users_col.update_one({"_id": target_id}, {"$inc": {f"received_vibes.{vibe_key}": 1}})
 
     emoji, name, phrase = VIBES[vibe_key]
@@ -963,6 +1016,7 @@ if __name__ == "__main__":
         types.BotCommand("start", "Запуск / проверка входа"),
         types.BotCommand("anketa", "Заполнить анкету"),
         types.BotCommand("search", "Поиск кандидатов"),
+        types.BotCommand("matches", "Взаимные симпатии"),
         types.BotCommand("profile", "Визитка и управление анкетой"),
         types.BotCommand("help", "Список команд"),
     ])
