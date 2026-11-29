@@ -1,6 +1,6 @@
 import os
 from datetime import datetime, timezone
-from flask import Flask, send_from_directory, jsonify
+from flask import Flask, send_from_directory, jsonify, request
 import telebot
 from telebot import types
 from pymongo import MongoClient
@@ -95,10 +95,27 @@ def serve_matches():
 
 @app.route('/api/profile/<int:uid>')
 def api_get_profile(uid):
+    # Получаем ID того, кто смотрит визитку
+    viewer_id = request.args.get('viewer_id', default=0, type=int)
+    
     user = get_user(uid)
     data = user.get("profile") if user else None
     if not data:
         return jsonify({"error": "Анкета не найдена"}), 404
+
+    # ЛОГИКА УВЕДОМЛЕНИЙ О ПРОСМОТРАХ
+    if viewer_id and viewer_id != uid:
+        result = users_col.update_one({"_id": uid}, {"$addToSet": {"viewers": viewer_id}})
+        if result.modified_count > 0:
+            try:
+                views_count = len(user.get("viewers", [])) + 1
+                bot.send_message(
+                    uid, 
+                    f"👀 <b>Кто-то заглянул в твоё личное дело!</b>\n\nВсего просмотров твоей визитки: <b>{views_count}</b>",
+                    parse_mode="HTML"
+                )
+            except Exception:
+                pass
 
     photo_url = None
     if data.get("photo"):
@@ -236,7 +253,7 @@ def add_fake(message):
     for f in fakes:
         users_col.replace_one({"_id": f["_id"]}, f, upsert=True)
     
-    users_col.update_one({"_id": message.from_user.id}, {"$unset": {"seen": "", "flags_count": "", "received_vibes": ""}, "$set": {"sent_vibes": [], "liked": []}})
+    users_col.update_one({"_id": message.from_user.id}, {"$unset": {"seen": "", "flags_count": "", "received_vibes": "", "viewers": ""}, "$set": {"sent_vibes": [], "liked": []}})
     flag_events_col.delete_many({"from_user_id": message.from_user.id})
     
     for f in fakes:
@@ -679,7 +696,6 @@ def get_candidate_view(target, uid):
 
     kb = types.InlineKeyboardMarkup()
     
-    # ВОТ ТА САМАЯ НОВАЯ КНОПКА С ВИЗИТКОЙ
     web_app_info = types.WebAppInfo(url=f"{WEBAPP_URL}/profile?uid={target_id}")
     kb.add(types.InlineKeyboardButton("🪪 Открыть визитку", web_app=web_app_info))
     
