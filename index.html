@@ -119,6 +119,30 @@
                 -2px -1px 0 rgba(163, 230, 53, 0.3);
             transform: rotate(-1.5deg);
         }
+        .profile-top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+        .chats-icon-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 14px;
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.34), rgba(236, 72, 153, 0.36));
+            border: 1px solid rgba(190, 242, 100, 0.72);
+            border-radius: 16px 10px 15px 11px;
+            color: #bef264;
+            font-size: 19px;
+            cursor: pointer;
+            box-shadow: 0 0 14px rgba(168, 85, 247, 0.25);
+        }
+        .chats-icon-btn:active {
+            transform: scale(0.96);
+        }
         .info-row {
             display: flex;
             align-items: baseline;
@@ -212,64 +236,44 @@
         }
         .match-card {
             display: flex;
-            align-items: flex-start;
+            align-items: center;
             gap: 12px;
             background: rgba(46, 26, 74, 0.85);
             border: 1px solid rgba(236, 72, 153, 0.42);
             border-radius: 18px 11px 16px 12px;
-            padding: 12px;
+            padding: 11px;
             margin-bottom: 12px;
+            cursor: pointer;
             box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-            transition: transform 0.15s ease, border-color 0.15s ease;
         }
         .match-card:last-child {
             margin-bottom: 0;
         }
         .match-avatar {
-            width: 64px;
-            height: 64px;
-            border-radius: 18px 10px 17px 11px;
+            width: 58px;
+            height: 58px;
+            border-radius: 16px 10px 15px 11px;
             object-fit: cover;
             background-color: #160d24;
             border: 2px solid rgba(163, 230, 53, 0.65);
-            box-shadow: 2px 2px 0 rgba(236, 72, 153, 0.55);
             flex-shrink: 0;
-            cursor: pointer;
         }
         .match-meta {
             flex: 1;
             min-width: 0;
         }
         .match-name {
-            font-size: 22px;
+            font-size: 21px;
             color: #fdf4ff;
-            cursor: pointer;
             line-height: 1.2;
         }
         .match-sub {
             font-size: 18px;
             color: #f0abfc;
-            margin-top: 3px;
-            cursor: pointer;
-        }
-        .chat-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            margin-top: 9px;
-            padding: 6px 14px;
-            background: linear-gradient(135deg, rgba(168, 85, 247, 0.32), rgba(236, 72, 153, 0.35));
-            border: 1px solid rgba(190, 242, 100, 0.7);
-            border-radius: 14px 9px 15px 10px;
-            color: #bef264;
-            font-size: 18px;
-            cursor: pointer;
-            box-shadow: 0 0 12px rgba(168, 85, 247, 0.25);
-        }
-        .chat-btn:active {
-            transform: scale(0.96);
-            border-color: #f43f5e;
-            color: #f9a8d4;
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .fake-tag {
             display: inline-block;
@@ -284,15 +288,13 @@
         .empty-text {
             color: #d8b4fe;
             font-size: 20px;
-            line-height: 1.3;
+            line-height: 1.35;
         }
         .mood-badge {
             display: inline-block;
             padding: 6px 15px;
             border-radius: 22px 10px 20px 12px;
             font-size: 19px;
-            margin-top: 8px;
-            margin-bottom: 16px;
             background: rgba(163, 230, 53, 0.14);
             border: 1px solid rgba(163, 230, 53, 0.55);
             color: #bef264;
@@ -315,6 +317,91 @@
             background: linear-gradient(90deg, #a855f7, #ec4899, #a3e635);
             width: 0%;
             transition: width 0.5s ease;
+        }
+        .chat-header-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px dashed rgba(192, 132, 252, 0.35);
+        }
+        .chat-peer-title {
+            font-size: 23px;
+            color: #f0abfc;
+            line-height: 1.2;
+        }
+        .small-back-btn {
+            padding: 5px 12px;
+            background: rgba(168, 85, 247, 0.24);
+            border: 1px solid rgba(244, 114, 182, 0.55);
+            border-radius: 13px 9px 14px 10px;
+            color: #ffffff;
+            font-size: 18px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .messages-box {
+            max-height: 310px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 10px;
+            background: rgba(16, 10, 26, 0.75);
+            border: 1px solid rgba(192, 132, 252, 0.25);
+            border-radius: 16px 11px 17px 12px;
+            margin-bottom: 12px;
+        }
+        .msg-bubble {
+            max-width: 82%;
+            padding: 8px 12px;
+            border-radius: 15px 10px 14px 11px;
+            font-size: 19px;
+            line-height: 1.25;
+            word-break: break-word;
+        }
+        .msg-me {
+            align-self: flex-end;
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.42), rgba(236, 72, 153, 0.42));
+            border: 1px solid rgba(190, 242, 100, 0.55);
+            color: #fdf4ff;
+        }
+        .msg-them {
+            align-self: flex-start;
+            background: rgba(46, 26, 74, 0.9);
+            border: 1px solid rgba(192, 132, 252, 0.35);
+            color: #e2e8f0;
+        }
+        .chat-input-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .chat-input {
+            flex: 1;
+            min-width: 0;
+            padding: 9px 12px;
+            background: rgba(20, 12, 34, 0.9);
+            border: 1px solid rgba(192, 132, 252, 0.5);
+            border-radius: 15px 10px 16px 11px;
+            color: #f8fafc;
+            font-size: 19px;
+            outline: none;
+        }
+        .chat-input:focus {
+            border-color: #bef264;
+        }
+        .send-btn {
+            padding: 9px 15px;
+            background: rgba(163, 230, 53, 0.2);
+            border: 1px solid #bef264;
+            border-radius: 15px 10px 16px 11px;
+            color: #bef264;
+            font-size: 19px;
+            cursor: pointer;
+            flex-shrink: 0;
         }
         .loading {
             text-align: center;
@@ -402,6 +489,9 @@
         const urlParams = new URLSearchParams(window.location.search);
         const uid = urlParams.get('uid');
         const initialTab = urlParams.get('tab');
+        const chatPeerIdParam = urlParams.get('chat_peer_id');
+        const chatPeerNameParam = urlParams.get('chat_peer_name');
+        const chatPeerPhotoParam = urlParams.get('chat_peer_photo');
         const viewerId = Telegram.WebApp.initDataUnsafe?.user?.id || 0;
         const isOwnProfile = Boolean(uid) && (!viewerId || String(viewerId) === String(uid));
 
@@ -409,6 +499,7 @@
         let matchesLoaded = false;
         let matchesList = [];
         let slowHintTimer = null;
+        let activePeer = null;
 
         const MOODS = {
             "free": "Свободен(на)",
@@ -451,6 +542,43 @@
             </svg>
         `;
 
+        function getStorageKey() {
+            return `psycho_chats_${uid || viewerId || 'default'}`;
+        }
+
+        function loadChatsStore() {
+            try {
+                return JSON.parse(localStorage.getItem(getStorageKey()) || '{}');
+            } catch {
+                return {};
+            }
+        }
+
+        function saveChatsStore(store) {
+            try {
+                localStorage.setItem(getStorageKey(), JSON.stringify(store));
+            } catch {}
+        }
+
+        function ensureThread(peerId, peerName, peerPhoto) {
+            const key = String(peerId);
+            const store = loadChatsStore();
+            if (!store[key]) {
+                store[key] = {
+                    peerId: key,
+                    name: peerName || `Собеседник #${key}`,
+                    photo: peerPhoto || '',
+                    messages: []
+                };
+                saveChatsStore(store);
+            } else {
+                if (peerName) store[key].name = peerName;
+                if (peerPhoto) store[key].photo = peerPhoto;
+                saveChatsStore(store);
+            }
+            return store[key];
+        }
+
         function showLoadError(message) {
             clearTimeout(slowHintTimer);
             document.getElementById('app').innerHTML = `
@@ -468,40 +596,6 @@
                     btn.classList.toggle('active', name === tabName);
                 }
             });
-        }
-
-        function writeToMatch(index) {
-            const m = matchesList[index];
-            if (!m) return;
-
-            const cleanUsername = (m.username || '').replace(/^@/, '').trim();
-            if (cleanUsername) {
-                const url = `https://t.me/${cleanUsername}`;
-                if (Telegram.WebApp.openTelegramLink) {
-                    Telegram.WebApp.openTelegramLink(url);
-                } else {
-                    window.open(url, '_blank');
-                }
-                return;
-            }
-
-            if (m.id) {
-                const tgUrl = `tg://user?id=${m.id}`;
-                if (Telegram.WebApp.openTelegramLink) {
-                    Telegram.WebApp.openTelegramLink(tgUrl);
-                } else {
-                    window.location.href = tgUrl;
-                }
-                return;
-            }
-
-            if (Telegram.WebApp.sendData) {
-                Telegram.WebApp.sendData(JSON.stringify({
-                    action: 'open_chat',
-                    target_id: m.id || null,
-                    name: m.name || ''
-                }));
-            }
         }
 
         function renderVizitka(data) {
@@ -540,6 +634,9 @@
                 moodHTML = `<div class="mood-badge">💭 ${MOODS[data.mood]}</div>`;
             }
 
+            const store = loadChatsStore();
+            const chatsCount = Object.keys(store).length;
+
             const uniqueViewers = data.unique_viewers ?? 0;
             const activityStatus = data.activity_status || 'Недавно';
 
@@ -552,7 +649,10 @@
                     <div class="content">
                         <h1>🖤 ЛИЧНОЕ ДЕЛО</h1>
 
-                        ${moodHTML}
+                        <div class="profile-top-bar">
+                            ${moodHTML || '<div></div>'}
+                            <button type="button" class="chats-icon-btn" onclick="renderChatsList()">💬 Чаты${chatsCount ? ` (${chatsCount})` : ''}</button>
+                        </div>
 
                         <div class="info-row"><div class="info-label">Имя</div><div class="info-value">${data.name || '—'}</div></div>
                         <div class="info-row"><div class="info-label">Возраст</div><div class="info-value">${data.age || '—'}</div></div>
@@ -582,6 +682,102 @@
 
                 <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
             `;
+        }
+
+        function renderChatsList() {
+            setActiveNav('vizitka');
+            const store = loadChatsStore();
+            const threads = Object.values(store);
+
+            let listHTML = `<div class="empty-text">Чатов пока нет. Напиши кому-нибудь из мэтчей — и диалог появится здесь.</div>`;
+            if (threads.length > 0) {
+                listHTML = threads.map(t => {
+                    const lastMsg = t.messages.length ? t.messages[t.messages.length - 1].text : 'Диалог открыт';
+                    return `
+                        <div class="match-card" onclick="openChatRoom('${t.peerId}')">
+                            ${t.photo ? `<img src="${t.photo}" class="match-avatar">` : `<div class="match-avatar"></div>`}
+                            <div class="match-meta">
+                                <div class="match-name">${t.name}</div>
+                                <div class="match-sub">${lastMsg}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            document.getElementById('app').innerHTML = `
+                <div class="card">
+                    <div class="content">
+                        <div class="chat-header-bar">
+                            <div class="chat-peer-title">💬 ТВОИ ЧАТЫ</div>
+                            <button type="button" class="small-back-btn" onclick="renderVizitka(profileData)">⬅️ Профиль</button>
+                        </div>
+                        <div class="extra-block">
+                            ${listHTML}
+                        </div>
+                    </div>
+                </div>
+
+                <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
+            `;
+        }
+
+        function openChatRoom(peerId) {
+            const store = loadChatsStore();
+            const thread = store[String(peerId)];
+            if (!thread) return;
+            activePeer = thread;
+
+            const msgsHTML = thread.messages.length
+                ? thread.messages.map(m => `<div class="msg-bubble ${m.from === 'me' ? 'msg-me' : 'msg-them'}">${m.text}</div>`).join('')
+                : `<div class="empty-text">Напиши первое сообщение. Хочешь — скинь сюда свой @username сама.</div>`;
+
+            document.getElementById('app').innerHTML = `
+                <div class="card">
+                    <div class="content">
+                        <div class="chat-header-bar">
+                            <div class="chat-peer-title">💬 ${thread.name}</div>
+                            <button type="button" class="small-back-btn" onclick="renderChatsList()">⬅️ Чаты</button>
+                        </div>
+
+                        <div id="messages-box" class="messages-box">
+                            ${msgsHTML}
+                        </div>
+
+                        <div class="chat-input-row">
+                            <input id="chat-input" type="text" class="chat-input" placeholder="Написать сообщение..." onkeydown="if(event.key==='Enter') sendChatMessage()">
+                            <button type="button" class="send-btn" onclick="sendChatMessage()">➤</button>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
+            `;
+
+            const box = document.getElementById('messages-box');
+            if (box) box.scrollTop = box.scrollHeight;
+        }
+
+        function sendChatMessage() {
+            if (!activePeer) return;
+            const input = document.getElementById('chat-input');
+            if (!input) return;
+            const text = input.value.trim();
+            if (!text) return;
+
+            const store = loadChatsStore();
+            const key = String(activePeer.peerId);
+            if (!store[key]) {
+                store[key] = activePeer;
+            }
+            store[key].messages.push({
+                from: 'me',
+                text: text,
+                ts: Date.now()
+            });
+            saveChatsStore(store);
+            input.value = '';
+            openChatRoom(key);
         }
 
         function renderReputation(data) {
@@ -637,13 +833,12 @@
         function renderMatchesList() {
             let listHTML = `<div class="empty-text">Взаимных симпатий пока нет.</div>`;
             if (matchesList.length > 0) {
-                listHTML = matchesList.map((m, idx) => `
-                    <div class="match-card">
-                        ${m.photo ? `<img src="${m.photo}" class="match-avatar" onclick="openMatchProfile(${m.id})">` : `<div class="match-avatar" onclick="openMatchProfile(${m.id})"></div>`}
+                listHTML = matchesList.map(m => `
+                    <div class="match-card" onclick="openMatchProfile(${m.id})">
+                        ${m.photo ? `<img src="${m.photo}" class="match-avatar">` : `<div class="match-avatar"></div>`}
                         <div class="match-meta">
-                            <div class="match-name" onclick="openMatchProfile(${m.id})">${m.name || 'Без имени'}, ${m.age || '—'}${m.is_fake ? `<span class="fake-tag">фейк</span>` : ''}</div>
-                            <div class="match-sub" onclick="openMatchProfile(${m.id})">📍 ${m.city || 'Город не указан'}</div>
-                            <button type="button" class="chat-btn" onclick="event.stopPropagation(); writeToMatch(${idx})">💬 Написать</button>
+                            <div class="match-name">${m.name || 'Без имени'}, ${m.age || '—'}${m.is_fake ? `<span class="fake-tag">фейк</span>` : ''}</div>
+                            <div class="match-sub">📍 ${m.city || 'Город не указан'}</div>
                         </div>
                     </div>
                 `).join('');
@@ -652,7 +847,7 @@
             document.getElementById('app').innerHTML = `
                 <div class="card">
                     <div class="content">
-                        <h1>🔥 ТВОИ МЭТЧИ</h1>
+                        <h1>🔥 МЭТЧИ</h1>
                         <div class="extra-block">
                             <span class="extra-title">Взаимные симпатии (${matchesList.length})</span>
                             ${listHTML}
@@ -665,7 +860,6 @@
         }
 
         function openMatchProfile(targetUid) {
-            if (!targetUid) return;
             document.getElementById('bottom-nav').style.display = 'none';
             document.getElementById('app').innerHTML = `<div class="loading">Загрузка личного дела...</div>`;
             fetch(`/api/profile/${targetUid}?viewer_id=${viewerId}`)
@@ -742,7 +936,20 @@
                     if (isOwnProfile) {
                         document.getElementById('bottom-nav').style.display = 'flex';
                     }
-                    if (initialTab === 'matches') {
+
+                    if (chatPeerIdParam) {
+                        ensureThread(
+                            chatPeerIdParam,
+                            chatPeerNameParam ? decodeURIComponent(chatPeerNameParam) : `Собеседник #${chatPeerIdParam}`,
+                            chatPeerPhotoParam ? decodeURIComponent(chatPeerPhotoParam) : ''
+                        );
+                        openChatRoom(chatPeerIdParam);
+                        return;
+                    }
+
+                    if (initialTab === 'chats') {
+                        renderChatsList();
+                    } else if (initialTab === 'matches') {
                         switchTab('matches');
                     } else if (initialTab === 'reputation') {
                         switchTab('reputation');
