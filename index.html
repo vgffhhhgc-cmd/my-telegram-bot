@@ -165,7 +165,7 @@
         }
         .extra-title {
             color: #f5d0fe;
-            margin-bottom: 6px;
+            margin-bottom: 8px;
             display: block;
             font-size: 20px;
         }
@@ -212,44 +212,64 @@
         }
         .match-card {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             gap: 12px;
-            background: rgba(46, 26, 74, 0.8);
-            border: 1px solid rgba(236, 72, 153, 0.32);
+            background: rgba(46, 26, 74, 0.85);
+            border: 1px solid rgba(236, 72, 153, 0.42);
             border-radius: 18px 11px 16px 12px;
-            padding: 10px;
+            padding: 12px;
             margin-bottom: 12px;
-            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
             transition: transform 0.15s ease, border-color 0.15s ease;
-        }
-        .match-card:active {
-            transform: scale(0.98);
-            border-color: #bef264;
         }
         .match-card:last-child {
             margin-bottom: 0;
         }
         .match-avatar {
-            width: 60px;
-            height: 60px;
-            border-radius: 15px 9px 16px 10px;
+            width: 64px;
+            height: 64px;
+            border-radius: 18px 10px 17px 11px;
             object-fit: cover;
-            background-color: #1b1229;
-            border: 1px solid rgba(163, 230, 53, 0.45);
+            background-color: #160d24;
+            border: 2px solid rgba(163, 230, 53, 0.65);
+            box-shadow: 2px 2px 0 rgba(236, 72, 153, 0.55);
             flex-shrink: 0;
+            cursor: pointer;
         }
         .match-meta {
             flex: 1;
             min-width: 0;
         }
         .match-name {
-            font-size: 21px;
+            font-size: 22px;
             color: #fdf4ff;
+            cursor: pointer;
+            line-height: 1.2;
         }
         .match-sub {
             font-size: 18px;
-            color: #d8b4fe;
-            margin-top: 2px;
+            color: #f0abfc;
+            margin-top: 3px;
+            cursor: pointer;
+        }
+        .chat-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 9px;
+            padding: 6px 14px;
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.32), rgba(236, 72, 153, 0.35));
+            border: 1px solid rgba(190, 242, 100, 0.7);
+            border-radius: 14px 9px 15px 10px;
+            color: #bef264;
+            font-size: 18px;
+            cursor: pointer;
+            box-shadow: 0 0 12px rgba(168, 85, 247, 0.25);
+        }
+        .chat-btn:active {
+            transform: scale(0.96);
+            border-color: #f43f5e;
+            color: #f9a8d4;
         }
         .fake-tag {
             display: inline-block;
@@ -381,6 +401,7 @@
 
         const urlParams = new URLSearchParams(window.location.search);
         const uid = urlParams.get('uid');
+        const initialTab = urlParams.get('tab');
         const viewerId = Telegram.WebApp.initDataUnsafe?.user?.id || 0;
         const isOwnProfile = Boolean(uid) && (!viewerId || String(viewerId) === String(uid));
 
@@ -447,6 +468,40 @@
                     btn.classList.toggle('active', name === tabName);
                 }
             });
+        }
+
+        function writeToMatch(index) {
+            const m = matchesList[index];
+            if (!m) return;
+
+            const cleanUsername = (m.username || '').replace(/^@/, '').trim();
+            if (cleanUsername) {
+                const url = `https://t.me/${cleanUsername}`;
+                if (Telegram.WebApp.openTelegramLink) {
+                    Telegram.WebApp.openTelegramLink(url);
+                } else {
+                    window.open(url, '_blank');
+                }
+                return;
+            }
+
+            if (m.id) {
+                const tgUrl = `tg://user?id=${m.id}`;
+                if (Telegram.WebApp.openTelegramLink) {
+                    Telegram.WebApp.openTelegramLink(tgUrl);
+                } else {
+                    window.location.href = tgUrl;
+                }
+                return;
+            }
+
+            if (Telegram.WebApp.sendData) {
+                Telegram.WebApp.sendData(JSON.stringify({
+                    action: 'open_chat',
+                    target_id: m.id || null,
+                    name: m.name || ''
+                }));
+            }
         }
 
         function renderVizitka(data) {
@@ -582,12 +637,13 @@
         function renderMatchesList() {
             let listHTML = `<div class="empty-text">Взаимных симпатий пока нет.</div>`;
             if (matchesList.length > 0) {
-                listHTML = matchesList.map(m => `
-                    <div class="match-card" onclick="openMatchProfile(${m.id})">
-                        ${m.photo ? `<img src="${m.photo}" class="match-avatar">` : `<div class="match-avatar"></div>`}
+                listHTML = matchesList.map((m, idx) => `
+                    <div class="match-card">
+                        ${m.photo ? `<img src="${m.photo}" class="match-avatar" onclick="openMatchProfile(${m.id})">` : `<div class="match-avatar" onclick="openMatchProfile(${m.id})"></div>`}
                         <div class="match-meta">
-                            <div class="match-name">${m.name || 'Без имени'}, ${m.age || '—'}${m.is_fake ? `<span class="fake-tag">фейк</span>` : ''}</div>
-                            <div class="match-sub">📍 ${m.city || 'Город не указан'}</div>
+                            <div class="match-name" onclick="openMatchProfile(${m.id})">${m.name || 'Без имени'}, ${m.age || '—'}${m.is_fake ? `<span class="fake-tag">фейк</span>` : ''}</div>
+                            <div class="match-sub" onclick="openMatchProfile(${m.id})">📍 ${m.city || 'Город не указан'}</div>
+                            <button type="button" class="chat-btn" onclick="event.stopPropagation(); writeToMatch(${idx})">💬 Написать</button>
                         </div>
                     </div>
                 `).join('');
@@ -596,7 +652,7 @@
             document.getElementById('app').innerHTML = `
                 <div class="card">
                     <div class="content">
-                        <h1>🔥 МЭТЧИ</h1>
+                        <h1>🔥 ТВОИ МЭТЧИ</h1>
                         <div class="extra-block">
                             <span class="extra-title">Взаимные симпатии (${matchesList.length})</span>
                             ${listHTML}
@@ -609,6 +665,7 @@
         }
 
         function openMatchProfile(targetUid) {
+            if (!targetUid) return;
             document.getElementById('bottom-nav').style.display = 'none';
             document.getElementById('app').innerHTML = `<div class="loading">Загрузка личного дела...</div>`;
             fetch(`/api/profile/${targetUid}?viewer_id=${viewerId}`)
@@ -685,7 +742,13 @@
                     if (isOwnProfile) {
                         document.getElementById('bottom-nav').style.display = 'flex';
                     }
-                    renderVizitka(data);
+                    if (initialTab === 'matches') {
+                        switchTab('matches');
+                    } else if (initialTab === 'reputation') {
+                        switchTab('reputation');
+                    } else {
+                        renderVizitka(data);
+                    }
                 })
                 .catch(() => {
                     showLoadError('Не удалось догрузить дело.');
@@ -695,4 +758,4 @@
         loadProfile();
     </script>
 </body>
-    </html>
+</html>
