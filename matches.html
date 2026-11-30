@@ -3,115 +3,183 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Мои Мэтчи</title>
+    <title>Твои мэтчи</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Marck+Script&display=swap" rel="stylesheet">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
+        * {
+            font-family: 'Marck Script', cursive;
+            box-sizing: border-box;
+        }
         body {
-            background-color: #1c1c1e;
-            color: #ffffff;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background:
+                radial-gradient(circle at 12% 10%, rgba(168, 85, 247, 0.24), transparent 42%),
+                radial-gradient(circle at 88% 22%, rgba(236, 72, 153, 0.2), transparent 45%),
+                radial-gradient(circle at 50% 88%, rgba(163, 230, 53, 0.15), transparent 50%),
+                #120e1a;
+            color: #f8fafc;
             margin: 0;
             padding: 20px;
             display: flex;
             flex-direction: column;
             align-items: center;
+            min-height: 100vh;
         }
-        .header {
-            font-size: 24px;
-            font-weight: bold;
-            margin-bottom: 20px;
-            text-align: center;
-            color: #ff2d55;
-            letter-spacing: 1px;
-        }
-        .matches-list {
+        .card {
+            background: linear-gradient(160deg, rgba(35, 23, 56, 0.94), rgba(20, 16, 31, 0.96));
+            border: 1px solid rgba(192, 132, 252, 0.38);
+            border-radius: 26px 18px 28px 16px;
             width: 100%;
             max-width: 400px;
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
+            overflow: hidden;
+            box-shadow:
+                0 14px 36px rgba(0, 0, 0, 0.65),
+                0 0 22px rgba(168, 85, 247, 0.18);
+            margin-bottom: 18px;
+        }
+        .content {
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            font-size: 34px;
+            font-weight: 400;
+            margin-top: 0;
+            margin-bottom: 18px;
+            letter-spacing: 1px;
+            color: #f0abfc;
+            text-shadow:
+                2px 2px 0 rgba(236, 72, 153, 0.45),
+                -2px -1px 0 rgba(163, 230, 53, 0.3);
+            transform: rotate(-1.5deg);
+        }
+        .section-box {
+            padding: 14px;
+            background: rgba(43, 28, 68, 0.72);
+            border: 1px solid rgba(192, 132, 252, 0.3);
+            border-radius: 18px 11px 19px 12px;
+        }
+        .section-title {
+            color: #f5d0fe;
+            margin-bottom: 12px;
+            display: block;
+            font-size: 21px;
         }
         .match-card {
-            background-color: #2c2c2e;
-            border-radius: 15px;
             display: flex;
-            align-items: center;
-            padding: 10px;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            align-items: flex-start;
+            gap: 12px;
+            background: rgba(46, 26, 74, 0.88);
+            border: 1px solid rgba(236, 72, 153, 0.42);
+            border-radius: 18px 11px 16px 12px;
+            padding: 12px;
+            margin-bottom: 12px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
         }
-        .match-photo {
-            width: 70px;
-            height: 70px;
-            border-radius: 50%;
+        .match-card:last-child {
+            margin-bottom: 0;
+        }
+        .match-avatar {
+            width: 64px;
+            height: 64px;
+            border-radius: 18px 10px 17px 11px;
             object-fit: cover;
-            margin-right: 15px;
-            background-color: #3a3a3c;
+            background-color: #160d24;
+            border: 2px solid rgba(163, 230, 53, 0.65);
+            box-shadow: 2px 2px 0 rgba(236, 72, 153, 0.55);
+            flex-shrink: 0;
         }
-        .match-info {
-            flex-grow: 1;
+        .match-meta {
+            flex: 1;
+            min-width: 0;
         }
         .match-name {
+            font-size: 22px;
+            color: #fdf4ff;
+            line-height: 1.2;
+        }
+        .match-sub {
             font-size: 18px;
-            font-weight: bold;
-            margin-bottom: 4px;
+            color: #f0abfc;
+            margin-top: 3px;
         }
-        .match-details {
-            font-size: 14px;
-            color: #8e8e93;
-            margin-bottom: 8px;
-        }
-        .match-btn {
+        .fake-tag {
             display: inline-block;
-            background-color: #3a3a3c;
-            color: #ffffff;
-            padding: 8px 12px;
+            font-size: 15px;
+            background-color: rgba(15, 10, 24, 0.85);
+            border: 1px solid rgba(192, 132, 252, 0.35);
+            color: #bef264;
+            padding: 1px 7px;
             border-radius: 8px;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: bold;
+            margin-left: 6px;
         }
-        .match-btn:active {
-            background-color: #2c2c2e;
+        .chat-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 9px;
+            padding: 6px 15px;
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.34), rgba(236, 72, 153, 0.36));
+            border: 1px solid rgba(190, 242, 100, 0.72);
+            border-radius: 14px 9px 15px 10px;
+            color: #bef264;
+            font-size: 19px;
+            cursor: pointer;
+            box-shadow: 0 0 12px rgba(168, 85, 247, 0.25);
         }
-        .match-btn.fake {
-            background-color: transparent;
-            color: #ff453a;
-            border: 1px solid #ff453a;
-            cursor: not-allowed;
+        .chat-btn:active {
+            transform: scale(0.96);
+            border-color: #f43f5e;
+            color: #f9a8d4;
         }
-        .no-matches {
+        .status-text {
             text-align: center;
-            color: #8e8e93;
-            margin-top: 50px;
-            font-size: 18px;
-            line-height: 1.5;
+            color: #d8b4fe;
+            font-size: 22px;
+            line-height: 1.35;
+            padding: 10px 4px;
+        }
+        .retry-btn {
+            display: inline-block;
+            margin-top: 14px;
+            padding: 9px 20px;
+            background: rgba(163, 230, 53, 0.18);
+            border: 1px solid #bef264;
+            color: #bef264;
+            border-radius: 16px 10px 16px 11px;
+            font-size: 20px;
+            cursor: pointer;
         }
         .close-btn {
             display: block;
             width: 100%;
             max-width: 400px;
-            padding: 15px;
-            background-color: #3a3a3c;
+            padding: 14px;
+            background: linear-gradient(135deg, rgba(62, 31, 99, 0.9), rgba(88, 28, 72, 0.9));
+            border: 1px solid rgba(244, 114, 182, 0.45);
             color: #ffffff;
             text-align: center;
-            border-radius: 15px;
-            font-weight: bold;
-            font-size: 16px;
+            border-radius: 18px 12px 19px 11px;
+            font-size: 22px;
             text-decoration: none;
             cursor: pointer;
-            border: none;
-            margin-top: 20px;
         }
         .close-btn:active {
-            background-color: #2c2c2e;
+            transform: scale(0.98);
         }
     </style>
 </head>
 <body>
 
-    <div class="header">🔥 Твои мэтчи</div>
-    <div id="matches-list" class="matches-list">
-        <div style="text-align: center;">Загрузка...</div>
+    <div class="card">
+        <div class="content">
+            <h1>🔥 ТВОИ МЭТЧИ</h1>
+            <div id="matches-container" class="section-box">
+                <div class="status-text">Загрузка...</div>
+            </div>
+        </div>
     </div>
 
     <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
@@ -121,51 +189,111 @@
         Telegram.WebApp.expand();
 
         const urlParams = new URLSearchParams(window.location.search);
-        const uid = urlParams.get('uid');
+        const uid = urlParams.get('uid') || Telegram.WebApp.initDataUnsafe?.user?.id || '';
 
-        if (!uid) {
-            document.getElementById('matches-list').innerHTML = '<div class="no-matches">Ошибка: ID не найден.</div>';
-        } else {
+        let matchesList = [];
+        let loadTimer = null;
+
+        function writeToMatch(index) {
+            const m = matchesList[index];
+            if (!m) return;
+
+            const cleanUsername = (m.username || '').replace(/^@/, '').trim();
+            if (cleanUsername) {
+                const url = `https://t.me/${cleanUsername}`;
+                if (Telegram.WebApp.openTelegramLink) {
+                    Telegram.WebApp.openTelegramLink(url);
+                } else {
+                    window.open(url, '_blank');
+                }
+                return;
+            }
+
+            if (m.id) {
+                const tgUrl = `tg://user?id=${m.id}`;
+                if (Telegram.WebApp.openTelegramLink) {
+                    Telegram.WebApp.openTelegramLink(tgUrl);
+                } else {
+                    window.location.href = tgUrl;
+                }
+                return;
+            }
+
+            if (Telegram.WebApp.sendData) {
+                Telegram.WebApp.sendData(JSON.stringify({
+                    action: 'open_chat',
+                    target_id: m.id || null,
+                    name: m.name || ''
+                }));
+            }
+        }
+
+        function renderMatches() {
+            clearTimeout(loadTimer);
+            const container = document.getElementById('matches-container');
+
+            if (!matchesList.length) {
+                container.innerHTML = `<div class="status-text">Взаимных симпатий пока нет.</div>`;
+                return;
+            }
+
+            const cardsHTML = matchesList.map((m, idx) => `
+                <div class="match-card">
+                    ${m.photo ? `<img src="${m.photo}" class="match-avatar">` : `<div class="match-avatar"></div>`}
+                    <div class="match-meta">
+                        <div class="match-name">${m.name || 'Без имени'}, ${m.age || '—'}${m.is_fake ? `<span class="fake-tag">фейк</span>` : ''}</div>
+                        <div class="match-sub">📍 ${m.city || 'Город не указан'}</div>
+                        <button type="button" class="chat-btn" onclick="writeToMatch(${idx})">💬 Написать</button>
+                    </div>
+                </div>
+            `).join('');
+
+            container.innerHTML = `
+                <span class="section-title">Взаимные симпатии (${matchesList.length})</span>
+                ${cardsHTML}
+            `;
+        }
+
+        function showError(msg) {
+            clearTimeout(loadTimer);
+            document.getElementById('matches-container').innerHTML = `
+                <div class="status-text">
+                    <div>${msg}</div>
+                    <button type="button" class="retry-btn" onclick="loadMatches()">Попробовать ещё раз</button>
+                </div>
+            `;
+        }
+
+        function loadMatches() {
+            const container = document.getElementById('matches-container');
+            if (!uid) {
+                showError('Не найден ID пользователя.');
+                return;
+            }
+
+            container.innerHTML = `<div class="status-text">Загрузка...</div>`;
+            clearTimeout(loadTimer);
+            loadTimer = setTimeout(() => {
+                showError('Сервер долго отвечает...');
+            }, 8000);
+
             fetch(`/api/matches/${uid}`)
-                .then(response => response.json())
+                .then(res => res.json())
                 .then(data => {
+                    clearTimeout(loadTimer);
                     if (data.error) {
-                        document.getElementById('matches-list').innerHTML = `<div class="no-matches">${data.error}</div>`;
+                        showError(data.error);
                         return;
                     }
-                    
-                    if (!data.matches || data.matches.length === 0) {
-                        document.getElementById('matches-list').innerHTML = '<div class="no-matches">Взаимных симпатий пока нет.<br>Возвращайся в поиск! 🕊</div>';
-                        return;
-                    }
-
-                    let html = '';
-                    data.matches.forEach(m => {
-                        let btnHTML = '';
-                        if (m.is_fake) {
-                            btnHTML = `<span class="match-btn fake">🤖 Тест</span>`;
-                        } else {
-                            btnHTML = `<a href="tg://user?id=${m.id}" class="match-btn">💬 Написать</a>`;
-                        }
-
-                        html += `
-                            <div class="match-card">
-                                ${m.photo ? `<img src="${m.photo}" class="match-photo">` : `<div class="match-photo"></div>`}
-                                <div class="match-info">
-                                    <div class="match-name">${m.name}, ${m.age}</div>
-                                    <div class="match-details">📍 ${m.city}</div>
-                                    ${btnHTML}
-                                </div>
-                            </div>
-                        `;
-                    });
-                    
-                    document.getElementById('matches-list').innerHTML = html;
+                    matchesList = data.matches || [];
+                    renderMatches();
                 })
-                .catch(err => {
-                    document.getElementById('matches-list').innerHTML = '<div class="no-matches">Ошибка при загрузке данных.</div>';
+                .catch(() => {
+                    showError('Не удалось загрузить мэтчи.');
                 });
         }
+
+        loadMatches();
     </script>
 </body>
-  </html>
+    </html>
