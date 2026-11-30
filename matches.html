@@ -134,10 +134,90 @@
             border-color: #f43f5e;
             color: #f9a8d4;
         }
+        .chat-header-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px dashed rgba(192, 132, 252, 0.35);
+        }
+        .chat-peer-title {
+            font-size: 23px;
+            color: #f0abfc;
+            line-height: 1.2;
+        }
+        .small-back-btn {
+            padding: 5px 12px;
+            background: rgba(168, 85, 247, 0.24);
+            border: 1px solid rgba(244, 114, 182, 0.55);
+            border-radius: 13px 9px 14px 10px;
+            color: #ffffff;
+            font-size: 18px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .messages-box {
+            min-height: 160px;
+            max-height: 300px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 10px;
+            background: rgba(16, 10, 26, 0.75);
+            border: 1px solid rgba(192, 132, 252, 0.25);
+            border-radius: 16px 11px 17px 12px;
+            margin-bottom: 12px;
+        }
+        .msg-bubble {
+            max-width: 82%;
+            padding: 8px 12px;
+            border-radius: 15px 10px 14px 11px;
+            font-size: 19px;
+            line-height: 1.25;
+            word-break: break-word;
+        }
+        .msg-me {
+            align-self: flex-end;
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.42), rgba(236, 72, 153, 0.42));
+            border: 1px solid rgba(190, 242, 100, 0.55);
+            color: #fdf4ff;
+        }
+        .chat-input-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .chat-input {
+            flex: 1;
+            min-width: 0;
+            padding: 9px 12px;
+            background: rgba(20, 12, 34, 0.9);
+            border: 1px solid rgba(192, 132, 252, 0.5);
+            border-radius: 15px 10px 16px 11px;
+            color: #f8fafc;
+            font-size: 19px;
+            outline: none;
+        }
+        .chat-input:focus {
+            border-color: #bef264;
+        }
+        .send-btn {
+            padding: 9px 15px;
+            background: rgba(163, 230, 53, 0.2);
+            border: 1px solid #bef264;
+            border-radius: 15px 10px 16px 11px;
+            color: #bef264;
+            font-size: 19px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
         .status-text {
             text-align: center;
             color: #d8b4fe;
-            font-size: 22px;
+            font-size: 21px;
             line-height: 1.35;
             padding: 10px 4px;
         }
@@ -173,7 +253,7 @@
 </head>
 <body>
 
-    <div class="card">
+    <div id="main-screen" class="card">
         <div class="content">
             <h1>🔥 ТВОИ МЭТЧИ</h1>
             <div id="matches-container" class="section-box">
@@ -193,9 +273,74 @@
 
         let matchesList = [];
         let loadTimer = null;
+        let currentPeerId = null;
 
         function getStorageKey() {
             return `psycho_chats_${uid || Telegram.WebApp.initDataUnsafe?.user?.id || 'default'}`;
+        }
+
+        function loadStore() {
+            try {
+                return JSON.parse(localStorage.getItem(getStorageKey()) || '{}');
+            } catch {
+                return {};
+            }
+        }
+
+        function saveStore(store) {
+            try {
+                localStorage.setItem(getStorageKey(), JSON.stringify(store));
+            } catch {}
+        }
+
+        function openInlineChat(peerId) {
+            currentPeerId = String(peerId);
+            const store = loadStore();
+            const thread = store[currentPeerId];
+            if (!thread) return;
+
+            const msgsHTML = thread.messages && thread.messages.length
+                ? thread.messages.map(m => `<div class="msg-bubble msg-me">${m.text}</div>`).join('')
+                : `<div class="status-text">Напиши первое сообщение. Хочешь — скинь свой @username сама.</div>`;
+
+            document.getElementById('main-screen').innerHTML = `
+                <div class="content">
+                    <div class="chat-header-bar">
+                        <div class="chat-peer-title">💬 ${thread.name}</div>
+                        <button type="button" class="small-back-btn" onclick="renderMatches()">⬅️ Мэтчи</button>
+                    </div>
+                    <div id="messages-box" class="messages-box">
+                        ${msgsHTML}
+                    </div>
+                    <div class="chat-input-row">
+                        <input id="chat-input" type="text" class="chat-input" placeholder="Написать сообщение..." onkeydown="if(event.key==='Enter') sendInlineMessage()">
+                        <button type="button" class="send-btn" onclick="sendInlineMessage()">➤</button>
+                    </div>
+                </div>
+            `;
+
+            const box = document.getElementById('messages-box');
+            if (box) box.scrollTop = box.scrollHeight;
+        }
+
+        function sendInlineMessage() {
+            if (!currentPeerId) return;
+            const input = document.getElementById('chat-input');
+            if (!input) return;
+            const text = input.value.trim();
+            if (!text) return;
+
+            const store = loadStore();
+            if (!store[currentPeerId]) return;
+            store[currentPeerId].messages = store[currentPeerId].messages || [];
+            store[currentPeerId].messages.push({
+                from: 'me',
+                text: text,
+                ts: Date.now()
+            });
+            saveStore(store);
+            input.value = '';
+            openInlineChat(currentPeerId);
         }
 
         function writeToMatch(index) {
@@ -206,35 +351,34 @@
             const peerName = m.name ? `${m.name}${m.age ? `, ${m.age}` : ''}` : `Собеседник #${peerId}`;
             const peerPhoto = m.photo || '';
 
-            try {
-                const store = JSON.parse(localStorage.getItem(getStorageKey()) || '{}');
-                if (!store[peerId]) {
-                    store[peerId] = {
-                        peerId: peerId,
-                        name: peerName,
-                        photo: peerPhoto,
-                        messages: []
-                    };
-                } else {
-                    store[peerId].name = peerName;
-                    if (peerPhoto) store[peerId].photo = peerPhoto;
-                }
-                localStorage.setItem(getStorageKey(), JSON.stringify(store));
-            } catch {}
+            const store = loadStore();
+            if (!store[peerId]) {
+                store[peerId] = {
+                    peerId: peerId,
+                    name: peerName,
+                    photo: peerPhoto,
+                    messages: []
+                };
+            } else {
+                store[peerId].name = peerName;
+                if (peerPhoto) store[peerId].photo = peerPhoto;
+            }
+            saveStore(store);
 
-            const params = new URLSearchParams({
-                uid: uid,
-                tab: 'chats',
-                chat_peer_id: peerId,
-                chat_peer_name: peerName,
-                chat_peer_photo: peerPhoto
-            });
-
-            window.location.href = `./?${params.toString()}`;
+            openInlineChat(peerId);
         }
 
         function renderMatches() {
             clearTimeout(loadTimer);
+            currentPeerId = null;
+
+            document.getElementById('main-screen').innerHTML = `
+                <div class="content">
+                    <h1>🔥 ТВОИ МЭТЧИ</h1>
+                    <div id="matches-container" class="section-box"></div>
+                </div>
+            `;
+
             const container = document.getElementById('matches-container');
 
             if (!matchesList.length) {
@@ -261,12 +405,15 @@
 
         function showError(msg) {
             clearTimeout(loadTimer);
-            document.getElementById('matches-container').innerHTML = `
-                <div class="status-text">
-                    <div>${msg}</div>
-                    <button type="button" class="retry-btn" onclick="loadMatches()">Попробовать ещё раз</button>
-                </div>
-            `;
+            const container = document.getElementById('matches-container');
+            if (container) {
+                container.innerHTML = `
+                    <div class="status-text">
+                        <div>${msg}</div>
+                        <button type="button" class="retry-btn" onclick="loadMatches()">Попробовать ещё раз</button>
+                    </div>
+                `;
+            }
         }
 
         function loadMatches() {
@@ -276,7 +423,9 @@
                 return;
             }
 
-            container.innerHTML = `<div class="status-text">Загрузка...</div>`;
+            if (container) {
+                container.innerHTML = `<div class="status-text">Загрузка...</div>`;
+            }
             clearTimeout(loadTimer);
             loadTimer = setTimeout(() => {
                 showError('Сервер долго отвечает...');
