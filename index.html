@@ -343,14 +343,15 @@
             flex-shrink: 0;
         }
         .messages-box {
-            max-height: 310px;
+            height: 430px;
+            max-height: 62vh;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
             gap: 8px;
-            padding: 10px;
-            background: rgba(16, 10, 26, 0.75);
-            border: 1px solid rgba(192, 132, 252, 0.25);
+            padding: 12px;
+            background: rgba(16, 10, 26, 0.78);
+            border: 1px solid rgba(192, 132, 252, 0.32);
             border-radius: 16px 11px 17px 12px;
             margin-bottom: 12px;
         }
@@ -542,16 +543,34 @@
             </svg>
         `;
 
+        function getOwnerId() {
+            return String(uid || viewerId || 'default');
+        }
+
         function getStorageKey() {
-            return `psycho_chats_${uid || viewerId || 'default'}`;
+            return `psycho_chats_${getOwnerId()}`;
         }
 
         function loadChatsStore() {
-            try {
-                return JSON.parse(localStorage.getItem(getStorageKey()) || '{}');
-            } catch {
-                return {};
+            const keys = [getStorageKey(), 'psycho_chats_default'];
+            const merged = {};
+            for (const k of keys) {
+                try {
+                    const part = JSON.parse(localStorage.getItem(k) || '{}');
+                    for (const [peerKey, thread] of Object.entries(part)) {
+                        if (!merged[peerKey]) {
+                            merged[peerKey] = thread;
+                        } else {
+                            const existingMsgs = merged[peerKey].messages || [];
+                            const incomingMsgs = thread.messages || [];
+                            merged[peerKey].messages = existingMsgs.length >= incomingMsgs.length ? existingMsgs : incomingMsgs;
+                            if (thread.name) merged[peerKey].name = thread.name;
+                            if (thread.photo) merged[peerKey].photo = thread.photo;
+                        }
+                    }
+                } catch {}
             }
+            return merged;
         }
 
         function saveChatsStore(store) {
@@ -570,12 +589,11 @@
                     photo: peerPhoto || '',
                     messages: []
                 };
-                saveChatsStore(store);
             } else {
                 if (peerName) store[key].name = peerName;
                 if (peerPhoto) store[key].photo = peerPhoto;
-                saveChatsStore(store);
             }
+            saveChatsStore(store);
             return store[key];
         }
 
@@ -687,12 +705,13 @@
         function renderChatsList() {
             setActiveNav('vizitka');
             const store = loadChatsStore();
+            saveChatsStore(store);
             const threads = Object.values(store);
 
-            let listHTML = `<div class="empty-text">Чатов пока нет. Напиши кому-нибудь из мэтчей — и диалог появится здесь.</div>`;
+            let listHTML = `<div class="empty-text">Чатов пока нет. Напиши кому-нибудь из мэтчей — и диалог сохранится здесь.</div>`;
             if (threads.length > 0) {
                 listHTML = threads.map(t => {
-                    const lastMsg = t.messages.length ? t.messages[t.messages.length - 1].text : 'Диалог открыт';
+                    const lastMsg = t.messages && t.messages.length ? t.messages[t.messages.length - 1].text : 'Диалог открыт';
                     return `
                         <div class="match-card" onclick="openChatRoom('${t.peerId}')">
                             ${t.photo ? `<img src="${t.photo}" class="match-avatar">` : `<div class="match-avatar"></div>`}
@@ -725,12 +744,15 @@
         function openChatRoom(peerId) {
             const store = loadChatsStore();
             const thread = store[String(peerId)];
-            if (!thread) return;
+            if (!thread) {
+                renderChatsList();
+                return;
+            }
             activePeer = thread;
 
-            const msgsHTML = thread.messages.length
+            const msgsHTML = thread.messages && thread.messages.length
                 ? thread.messages.map(m => `<div class="msg-bubble ${m.from === 'me' ? 'msg-me' : 'msg-them'}">${m.text}</div>`).join('')
-                : `<div class="empty-text">Напиши первое сообщение. Хочешь — скинь сюда свой @username сама.</div>`;
+                : `<div class="empty-text">Напиши первое сообщение. Хочешь — скинь свой @username сама.</div>`;
 
             document.getElementById('app').innerHTML = `
                 <div class="card">
@@ -770,6 +792,7 @@
             if (!store[key]) {
                 store[key] = activePeer;
             }
+            store[key].messages = store[key].messages || [];
             store[key].messages.push({
                 from: 'me',
                 text: text,
