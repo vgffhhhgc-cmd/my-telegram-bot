@@ -249,7 +249,7 @@
     </div>
 
     <div id="bottom-nav" class="bottom-nav" style="display: none;">
-        <button id="nav-dossier" class="nav-btn active" onclick="switchTab('dossier')">🪪 Досье</button>
+        <button id="nav-vizitka" class="nav-btn active" onclick="switchTab('vizitka')">🪪 Визитка</button>
         <button id="nav-matches" class="nav-btn" onclick="switchTab('matches')">🔥 Мэтчи</button>
         <button id="nav-reputation" class="nav-btn" onclick="switchTab('reputation')">🎭 Вайбы и метки</button>
     </div>
@@ -275,7 +275,7 @@
         };
 
         function setActiveNav(tabName) {
-            ['dossier', 'matches', 'reputation'].forEach(name => {
+            ['vizitka', 'matches', 'reputation'].forEach(name => {
                 const btn = document.getElementById(`nav-${name}`);
                 if (btn) {
                     btn.classList.toggle('active', name === tabName);
@@ -283,7 +283,7 @@
             });
         }
 
-        function renderDossier(data) {
+        function renderVizitka(data) {
             let filled = 0;
             if (data.name) filled++;
             if (data.age) filled++;
@@ -449,7 +449,7 @@
                         document.getElementById('app').innerHTML = `<div class="loading">${targetData.error}</div>`;
                         return;
                     }
-                    renderDossier(targetData);
+                    renderVizitka(targetData);
                     const backBtn = document.createElement('button');
                     backBtn.className = 'close-btn';
                     backBtn.style.marginTop = '10px';
@@ -469,8 +469,8 @@
             if (!profileData) return;
             setActiveNav(tabName);
 
-            if (tabName === 'dossier') {
-                renderDossier(profileData);
+            if (tabName === 'vizitka') {
+                renderVizitka(profileData);
             } else if (tabName === 'reputation') {
                 renderReputation(profileData);
             } else if (tabName === 'matches') {
@@ -506,7 +506,7 @@
                     if (isOwnProfile) {
                         document.getElementById('bottom-nav').style.display = 'flex';
                     }
-                    renderDossier(data);
+                    renderVizitka(data);
                 })
                 .catch(err => {
                     document.getElementById('app').innerHTML = '<div class="loading">Ошибка при загрузке данных.</div>';
@@ -514,4 +514,4 @@
         }
     </script>
 </body>
-</html>
+    </html>
