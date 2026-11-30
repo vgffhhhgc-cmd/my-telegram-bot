@@ -10,18 +10,20 @@ import random
 TOKEN = os.environ.get("BOT_TOKEN")
 MONGO_URI = os.environ.get("MONGO_URI")
 
-
 WEBAPP_URL = "https://my-telegram-bot-xso1.onrender.com"
-
 
 if not TOKEN or not MONGO_URI:
     raise SystemExit(1)
 
-
 bot = telebot.TeleBot(TOKEN)
 app = Flask(__name__, static_folder='.')
+
+
+# ================= БАЗА ДАННЫХ =================
 client = MongoClient(MONGO_URI)
-db = client.get_default_database()
+db = client["dating_bot"]
+users_col = db["users"]
+flag_events_col = db["flag_events"]
 chat_messages_col = db["chat_messages"]
 
 
@@ -111,13 +113,6 @@ def api_get_chat_threads(uid):
         threads_map[other_id] = existing
 
     return jsonify({"threads": list(threads_map.values())})
-
-
-# ================= БАЗА ДАННЫХ =================
-client = MongoClient(MONGO_URI)
-db = client["dating_bot"]
-users_col = db["users"]
-flag_events_col = db["flag_events"]
 
 
 def touch_activity(uid):
