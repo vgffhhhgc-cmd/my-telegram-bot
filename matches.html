@@ -194,35 +194,43 @@
         let matchesList = [];
         let loadTimer = null;
 
+        function getStorageKey() {
+            return `psycho_chats_${uid || Telegram.WebApp.initDataUnsafe?.user?.id || 'default'}`;
+        }
+
         function writeToMatch(index) {
             const m = matchesList[index];
             if (!m) return;
 
-            const cleanUsername = (m.username || '').replace(/^@/, '').trim();
-            if (cleanUsername) {
-                const url = `https://t.me/${cleanUsername}`;
-                if (Telegram.WebApp.openTelegramLink) {
-                    Telegram.WebApp.openTelegramLink(url);
+            const peerId = String(m.id || `match_${index}`);
+            const peerName = m.name ? `${m.name}${m.age ? `, ${m.age}` : ''}` : `Собеседник #${peerId}`;
+            const peerPhoto = m.photo || '';
+
+            try {
+                const store = JSON.parse(localStorage.getItem(getStorageKey()) || '{}');
+                if (!store[peerId]) {
+                    store[peerId] = {
+                        peerId: peerId,
+                        name: peerName,
+                        photo: peerPhoto,
+                        messages: []
+                    };
                 } else {
-                    window.open(url, '_blank');
+                    store[peerId].name = peerName;
+                    if (peerPhoto) store[peerId].photo = peerPhoto;
                 }
-                return;
-            }
+                localStorage.setItem(getStorageKey(), JSON.stringify(store));
+            } catch {}
 
-            const fallbackText = m.id ? String(m.id) : (m.name || '');
-            if (fallbackText && navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(fallbackText).catch(() => {});
-            }
+            const params = new URLSearchParams({
+                uid: uid,
+                tab: 'chats',
+                chat_peer_id: peerId,
+                chat_peer_name: peerName,
+                chat_peer_photo: peerPhoto
+            });
 
-            const btn = document.getElementById(`chat-btn-${index}`);
-            if (btn) {
-                btn.textContent = m.id
-                    ? `⚠️ Юзернейма нет (ID ${m.id} скопирован)`
-                    : '⚠️ Нет юзернейма и ID';
-                setTimeout(() => {
-                    btn.textContent = '💬 Написать';
-                }, 3000);
-            }
+            window.location.href = `/?${params.toString()}`;
         }
 
         function renderMatches() {
