@@ -6,16 +6,21 @@ from telebot import types
 from pymongo import MongoClient
 import random
 
+
 TOKEN = os.environ.get("BOT_TOKEN")
 MONGO_URI = os.environ.get("MONGO_URI")
 
+
 WEBAPP_URL = "https://my-telegram-bot-xso1.onrender.com"
+
 
 if not TOKEN or not MONGO_URI:
     raise SystemExit(1)
 
+
 bot = telebot.TeleBot(TOKEN)
 app = Flask(__name__, static_folder='.')
+
 
 # ================= БАЗА ДАННЫХ =================
 client = MongoClient(MONGO_URI)
@@ -23,25 +28,75 @@ db = client["dating_bot"]
 users_col = db["users"]
 flag_events_col = db["flag_events"]
 
+
+def touch_activity(uid):
+    if uid:
+        try:
+            users_col.update_one(
+                {"_id": uid},
+                {"$set": {"last_seen": datetime.now(timezone.utc)}},
+                upsert=True
+            )
+        except Exception:
+            pass
+
+
+def format_activity_status(last_seen):
+    if not last_seen:
+        return "Недавно"
+    if isinstance(last_seen, str):
+        try:
+            last_seen = datetime.fromisoformat(last_seen)
+        except Exception:
+            return "Недавно"
+    if last_seen.tzinfo is None:
+        last_seen = last_seen.replace(tzinfo=timezone.utc)
+    diff_seconds = (datetime.now(timezone.utc) - last_seen).total_seconds()
+    if diff_seconds < 0:
+        diff_seconds = 0
+    if diff_seconds < 300:
+        return "В сети"
+    elif diff_seconds < 3600:
+        return "Был(а) недавно"
+    elif diff_seconds < 86400:
+        return "Был(а) сегодня"
+    elif diff_seconds < 86400 * 7:
+        return "Был(а) на этой неделе"
+    else:
+        return "Давно не заходил(а)"
+
+
+def get_unique_viewers_count(user):
+    if not user:
+        return 0
+    return len(user.get("viewers", []))
+
+
 def get_user(uid):
     return users_col.find_one({"_id": uid})
+
 
 def get_user_status(uid):
     user = get_user(uid)
     return user.get("status") if user else None
 
+
 def set_user_status(uid, status):
-    users_col.update_one({"_id": uid}, {"$set": {"status": status}}, upsert=True)
+    users_col.update_one({"_id": uid}, {"$set": {"status": status, "last_seen": datetime.now(timezone.utc)}}, upsert=True)
+
 
 def save_profile(uid, profile_data):
-    users_col.update_one({"_id": uid}, {"$set": {"profile": profile_data}}, upsert=True)
+    users_col.update_one({"_id": uid}, {"$set": {"profile": profile_data, "last_seen": datetime.now(timezone.utc)}}, upsert=True)
+
 
 def get_profile(uid):
     user = get_user(uid)
     return user.get("profile") if user else None
 
+
 def delete_user(uid):
     users_col.delete_one({"_id": uid})
+
 
 # ================= СЛОВАРИ И КОНСТАНТЫ =================
 PURPOSES = {
@@ -65,6 +120,7 @@ MOODS = {
     "friendship": "Только дружба"
 }
 
+
 VIBES = {
     "ziovok": ["🥱", "ЗЕВОК", "Не перепутай с признанием в любви — человек просто охуел от увиденного."],
     "chmok": ["💋", "ЧМОК", "Не подавись от счастья, это пока только губами."],
@@ -77,6 +133,7 @@ VIBES = {
     "huili": ["🤷‍♂", "НУ И ХУЛИ", "Хотел познакомиться, но энтузиазм закончился раньше, чем загрузилась фотография."]
 }
 
+
 FLAGS = {
     "freak": ["🤡", "ФРИК", "Редкий экземпляр, но лучше бы оставался в пробирке. 💋"],
     "prostophilya": ["🤓", "ПРОСТОФИЛЯ", "Когда хотел выделиться, но даже анкета устала за тебя стараться. 🥴"],
@@ -86,31 +143,39 @@ FLAGS = {
     "inet_hero": ["🌐", "ИНЕТ ГЕРОЙ", "Клавиатурный чмошник."],
 }
 
+
 # ================= ВЕБ-СЕРВЕР ДЛЯ MINI APP =================
 @app.route('/')
 def index():
     return "Сервер работает!"
 
+
 @app.route('/profile')
 def serve_profile():
     return send_from_directory('.', 'index.html')
+
 
 @app.route('/matches')
 def serve_matches():
     return send_from_directory('.', 'matches.html')
 
+
 @app.route('/api/profile/<int:uid>')
 def api_get_profile(uid):
     viewer_id = request.args.get('viewer_id', default=0, type=int)
+    if viewer_id:
+        touch_activity(viewer_id)
     user = get_user(uid)
     data = user.get("profile") if user else None
     if not data:
         return jsonify({"error": "Анкета не найдена"}), 404
 
+
     if viewer_id and viewer_id != uid:
         result = users_col.update_one({"_id": uid}, {"$addToSet": {"viewers": viewer_id}})
         if result.modified_count > 0:
-            views_count = len(user.get("viewers", [])) + 1
+            user = get_user(uid)
+            views_count = get_unique_viewers_count(user)
             notif_text = f"👀 <b>Кто-то заглянул в твоё личное дело!</b>\n\nВсего просмотров твоей визитки: <b>{views_count}</b>"
             try:
                 bot.send_message(uid, notif_text, parse_mode="HTML")
@@ -119,6 +184,7 @@ def api_get_profile(uid):
                     bot.send_message(viewer_id, f"<i>(Тестовое уведомление для фейка):</i>\n{notif_text}", parse_mode="HTML")
                 except Exception:
                     pass
+
 
     photo_url = None
     if data.get("photo"):
@@ -131,12 +197,14 @@ def api_get_profile(uid):
         except Exception:
             pass
 
+
     flags_count = user.get("flags_count", {})
     top_flags = [
         {"key": k, "emoji": FLAGS[k][0], "title": FLAGS[k][1], "caption": FLAGS[k][2], "count": v}
         for k, v in sorted(flags_count.items(), key=lambda x: x[1], reverse=True)
         if v > 0 and k in FLAGS
     ]
+
 
     vibes_count = user.get("received_vibes", {})
     top_vibes = [
@@ -145,12 +213,16 @@ def api_get_profile(uid):
         if v > 0 and k in VIBES
     ]
 
+
     return jsonify({
         "name": data.get("name"), "age": data.get("age"), "gender": data.get("gender"),
         "search": data.get("search"), "city": data.get("city"), "bio": data.get("bio"),
         "photo": photo_url, "flags": top_flags, "vibes": top_vibes,
-        "mood": data.get("mood")
+        "mood": data.get("mood"),
+        "unique_viewers": get_unique_viewers_count(user),
+        "activity_status": format_activity_status(user.get("last_seen"))
     })
+
 
 @app.route('/api/matches/<int:uid>')
 def api_get_matches(uid):
@@ -188,14 +260,17 @@ def api_get_matches(uid):
             
     return jsonify({"matches": matches})
 
+
 # ================= КОМАНДЫ СТАРТА =================
 pending_anketa = {}
 pending_search = {}
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
 
+
 @bot.message_handler(commands=["start"])
 def start(message):
     uid = message.from_user.id
+    touch_activity(uid)
     status = get_user_status(uid)
     if status == "minor":
         bot.reply_to(message, "Вход строго 18+.")
@@ -209,8 +284,10 @@ def start(message):
     )
     bot.send_message(message.chat.id, "Так, стопэ. Новый пассажир на борту? 👀\nСначала возраст:", reply_markup=kb)
 
+
 @bot.callback_query_handler(func=lambda c: c.data in ("age_yes", "age_no"))
 def age_answer(call):
+    touch_activity(call.from_user.id)
     if call.data == "age_yes":
         set_user_status(call.from_user.id, "adult")
         bot.send_message(call.message.chat.id, "Вот и славно. А теперь заходи, не ломайся 💋\nЖми /help.")
@@ -219,8 +296,10 @@ def age_answer(call):
         bot.send_message(call.message.chat.id, "Ну всё, малыш, не сегодня. Вход 18+.")
     bot.answer_callback_query(call.id)
 
+
 @bot.message_handler(commands=["help"])
 def help_command(message):
+    touch_activity(message.from_user.id)
     txt = (
         "Ну и что мы тут застыли? Давай, не позорь меня.\n\n"
         "/anketa 💣 — расскажи, чем берёшь\n"
@@ -230,11 +309,14 @@ def help_command(message):
     )
     bot.reply_to(message, txt)
 
+
 # ================= СЕКРЕТНАЯ КОМАНДА ДЛЯ ТЕСТА =================
 @bot.message_handler(commands=["add_fake"])
 def add_fake(message):
+    touch_activity(message.from_user.id)
     if message.from_user.id != ADMIN_ID and ADMIN_ID != 0:
         return bot.reply_to(message, "Ты не админ, тебе нельзя 🤫")
+
 
     fakes = [
         {
@@ -266,15 +348,18 @@ def add_fake(message):
     
     bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты! История очищена. Пиши /search и проверяй.")
 
+
 # ================= /profile =================
 @bot.message_handler(commands=["profile"])
 def profile_command(message):
     uid = message.from_user.id
+    touch_activity(uid)
     user = get_user(uid)
     data = user.get("profile") if user else None
     if not data:
         bot.reply_to(message, "А чего показывать-то? Сначала заполни анкету: /anketa")
         return
+
 
     flags_count = user.get("flags_count", {})
     active_flags = sorted(
@@ -290,7 +375,13 @@ def profile_command(message):
         reverse=True,
     )
 
-    lines = ["Твоя визитка готова. Жми кнопку ниже, чтобы посмотреть:"]
+
+    unique_views = get_unique_viewers_count(user)
+    activity_status = format_activity_status(user.get("last_seen"))
+    lines = [
+        "Твоя визитка готова. Жми кнопку ниже, чтобы посмотреть:",
+        f"\n👁 <b>Уникальных глаз:</b> {unique_views} • <i>{activity_status}</i>"
+    ]
     
     if active_flags:
         lines.append("\n🏷 <b>Повешенные метки:</b>")
@@ -298,11 +389,13 @@ def profile_command(message):
             emoji, title, caption = FLAGS[key]
             lines.append(f"• {emoji} <b>{title}</b> ×{cnt} — <i>{caption}</i>")
 
+
     if active_vibes:
         lines.append("\n🎁 <b>Полученные вайбы:</b>")
         for key, cnt in active_vibes[:3]:
             emoji, title, _ = VIBES[key]
             lines.append(f"• {emoji} <b>{title}</b> ×{cnt}")
+
 
     web_app_info = types.WebAppInfo(url=f"{WEBAPP_URL}/profile?uid={uid}")
     kb = types.InlineKeyboardMarkup()
@@ -310,15 +403,19 @@ def profile_command(message):
     kb.add(types.InlineKeyboardButton("🗑 Удалить анкету", callback_data="prof_del"))
     bot.send_message(message.chat.id, "\n".join(lines), reply_markup=kb, parse_mode="HTML")
 
+
 @bot.callback_query_handler(func=lambda c: c.data == "prof_del")
 def prof_del(call):
+    touch_activity(call.from_user.id)
     delete_user(call.from_user.id)
     bot.edit_message_text("🗑 Твое личное дело уничтожено.", call.message.chat.id, call.message.message_id)
+
 
 # ================= /matches =================
 @bot.message_handler(commands=["matches"])
 def matches_command(message):
     uid = message.from_user.id
+    touch_activity(uid)
     user = get_user(uid)
     
     if not user or not user.get("profile"):
@@ -330,15 +427,18 @@ def matches_command(message):
         bot.send_message(message.chat.id, "〔 <b>SYSTEM: NO MATCHES</b> 〕\n\n<blockquote>Ты пока никого не лайкнул.\nЖми /search и ищи приключения.</blockquote>", parse_mode="HTML")
         return
 
+
     matches = []
     for target_id in liked:
         target_user = get_user(target_id)
         if target_user and uid in target_user.get("liked", []):
             matches.append(target_user)
 
+
     if not matches:
         bot.send_message(message.chat.id, "〔 <b>SYSTEM: NO MATCHES</b> 〕\n\n<blockquote>Взаимных симпатий пока нет.\nПродолжай искать, твой человек где-то рядом.</blockquote>", parse_mode="HTML")
         return
+
 
     txt = f"🔥 <b>У тебя {len(matches)} взаимных симпатий!</b>\n\nОткрой приложение, чтобы посмотреть их всех сразу и написать."
     web_app_info = types.WebAppInfo(url=f"{WEBAPP_URL}/matches?uid={uid}")
@@ -346,10 +446,12 @@ def matches_command(message):
     kb.add(types.InlineKeyboardButton("👀 Посмотреть мэтчи", web_app=web_app_info))
     bot.send_message(message.chat.id, txt, reply_markup=kb, parse_mode="HTML")
 
+
 # ================= /anketa =================
 def ank_start(chat_id, uid):
     pending_anketa[uid] = {"step": "name", "data": {}}
     bot.send_message(chat_id, "👤 Для начала представься. Как тебя величать, чудо?")
+
 
 def get_multi_kb(current_list, options_dict, prefix):
     kb = types.InlineKeyboardMarkup(row_width=2)
@@ -364,15 +466,20 @@ def get_multi_kb(current_list, options_dict, prefix):
     )
     return kb
 
+
 @bot.message_handler(commands=["anketa"])
 def anketa_command(message):
+    touch_activity(message.from_user.id)
     ank_start(message.chat.id, message.from_user.id)
+
 
 @bot.message_handler(content_types=['text', 'photo'], func=lambda m: m.from_user.id in pending_anketa)
 def anketa_step(message):
     uid = message.from_user.id
+    touch_activity(uid)
     state = pending_anketa[uid]
     step, data = state["step"], state["data"]
+
 
     if step == "name":
         data["name"] = message.text
@@ -406,12 +513,15 @@ def anketa_step(message):
     elif step in ["gender", "search", "purpose", "interests", "character", "mood"]:
         bot.reply_to(message, "Жми кнопки на сообщении выше, не ленись 😏")
 
+
 @bot.callback_query_handler(func=lambda c: c.data.startswith("anketa_") or c.data.startswith("purpose_") or c.data.startswith("interests_") or c.data.startswith("character_") or c.data.startswith("mood_"))
 def anketa_callbacks(call):
     uid = call.from_user.id
+    touch_activity(uid)
     if uid not in pending_anketa: return
     state, data = pending_anketa[uid], pending_anketa[uid]["data"]
     cd = call.data
+
 
     if cd.startswith("mood_"):
         val = cd.split("_")[1]
@@ -420,6 +530,7 @@ def anketa_callbacks(call):
         kb = types.InlineKeyboardMarkup(row_width=1)
         for k, v in PURPOSES.items(): kb.add(types.InlineKeyboardButton(v, callback_data=f"purpose_{k}"))
         bot.edit_message_text("🎯 Цель знакомства?", call.message.chat.id, call.message.message_id, reply_markup=kb)
+
 
     elif cd in ("anketa_gender_male", "anketa_gender_female"):
         data["gender"] = cd.split("_")[-1]
@@ -431,10 +542,12 @@ def anketa_callbacks(call):
         )
         bot.edit_message_text("🔎 Кого ищешь?", call.message.chat.id, call.message.message_id, reply_markup=kb)
 
+
     elif cd.startswith("anketa_search_"):
         data["search"] = cd.split("_")[-1]
         state["step"] = "city"
         bot.edit_message_text("📍 Где обитаешь? (Напиши город в чат)", call.message.chat.id, call.message.message_id)
+
 
     elif cd.startswith("purpose_"):
         data["purpose"] = cd.split("_")[1]
@@ -442,6 +555,7 @@ def anketa_callbacks(call):
         data["interests"] = []
         kb = get_multi_kb(data["interests"], INTERESTS, "interests")
         bot.edit_message_text("🧩 Интересы (можно несколько):", call.message.chat.id, call.message.message_id, reply_markup=kb)
+
 
     elif cd.startswith("interests_"):
         val = cd.split("_")[1]
@@ -465,6 +579,7 @@ def anketa_callbacks(call):
                                           reply_markup=get_multi_kb(data["interests"], INTERESTS, "interests"))
         bot.answer_callback_query(call.id)
 
+
     elif cd.startswith("character_"):
         val = cd.split("_")[1]
         if val == "done":
@@ -484,17 +599,21 @@ def anketa_callbacks(call):
                                           reply_markup=get_multi_kb(data["character"], CHARACTERS, "character"))
         bot.answer_callback_query(call.id)
 
+
 # ================= /search (НАСТРОЙКИ) =================
 def get_search_menu(uid):
     user = get_user(uid)
     settings = user.get("search_settings", {})
 
+
     purpose_str = "Любая"
     if settings.get('purpose'):
         purpose_str = PURPOSES.get(settings['purpose'], settings['purpose'])
 
+
     gender_map = {"male": "Парней", "female": "Девушек", "all": "Всех"}
     search_gender_str = gender_map.get(settings.get('search_gender'), "Всех")
+
 
     txt = (
         "〔 <b>SYSTEM: SEARCH MODE</b> 〕\n\n"
@@ -514,6 +633,7 @@ def get_search_menu(uid):
         "<code>> ВВЕДИТЕ ПАРАМЕТРЫ:</code>"
     )
 
+
     kb = types.InlineKeyboardMarkup(row_width=2)
     kb.add(
         types.InlineKeyboardButton("📍 Гео", callback_data="s_city"),
@@ -525,6 +645,7 @@ def get_search_menu(uid):
     )
     kb.add(types.InlineKeyboardButton("⚡ НАЙТИ СОВПАДЕНИЯ", callback_data="s_start"))
     return txt, kb
+
 
 def get_search_multi_kb(current_list, options_dict, prefix):
     kb = types.InlineKeyboardMarkup(row_width=2)
@@ -539,26 +660,33 @@ def get_search_multi_kb(current_list, options_dict, prefix):
     )
     return kb
 
+
 @bot.message_handler(commands=["search"])
 def search_command(message):
     uid = message.from_user.id
+    touch_activity(uid)
     if not get_profile(uid): return bot.reply_to(message, "Сначала /anketa")
+
 
     txt, kb = get_search_menu(uid)
     msg = bot.send_message(message.chat.id, txt, reply_markup=kb, parse_mode="HTML")
     pending_search[uid] = {"menu_msg_id": msg.message_id}
 
+
 @bot.callback_query_handler(func=lambda c: c.data.startswith("s_"))
 def search_settings_callbacks(call):
     uid = call.from_user.id
+    touch_activity(uid)
     cd = call.data
     user = get_user(uid)
     settings = user.setdefault("search_settings", {})
+
 
     if cd == "s_start":
         bot.delete_message(call.message.chat.id, call.message.message_id)
         start_actual_search(uid, call.message.chat.id)
         return
+
 
     if cd == "s_city":
         bot.answer_callback_query(call.id, "Напиши город в чат (или 'Любой')", show_alert=True)
@@ -566,6 +694,7 @@ def search_settings_callbacks(call):
     elif cd == "s_age":
         bot.answer_callback_query(call.id, "Напиши возраст '18-25' в чат", show_alert=True)
         pending_search[uid]["action"] = "set_age"
+
 
     elif cd == "s_gender":
         kb = types.InlineKeyboardMarkup(row_width=3)
@@ -577,12 +706,14 @@ def search_settings_callbacks(call):
         kb.add(types.InlineKeyboardButton("⬅️ Назад", callback_data="s_back_menu"))
         bot.edit_message_text("🔎 Кого ищем?", call.message.chat.id, call.message.message_id, reply_markup=kb)
 
+
     elif cd.startswith("s_set_gender_"):
         val = cd.split("_")[-1]
         settings["search_gender"] = val
         users_col.update_one({"_id": uid}, {"$set": {"search_settings": settings}})
         txt, kb = get_search_menu(uid)
         bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
+
 
     elif cd == "s_purpose":
         kb = types.InlineKeyboardMarkup(row_width=2)
@@ -592,6 +723,7 @@ def search_settings_callbacks(call):
         kb.add(types.InlineKeyboardButton("⬅️ Назад", callback_data="s_back_menu"))
         bot.edit_message_text("🎯 Какая цель?", call.message.chat.id, call.message.message_id, reply_markup=kb)
 
+
     elif cd.startswith("s_set_purpose_"):
         val = cd.split("_")[-1]
         settings["purpose"] = None if val == "any" else val
@@ -599,15 +731,18 @@ def search_settings_callbacks(call):
         txt, kb = get_search_menu(uid)
         bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
 
+
     elif cd == "s_interests":
         if "interests" not in settings: settings["interests"] = []
         kb = get_search_multi_kb(settings["interests"], INTERESTS, "s_int")
         bot.edit_message_text("🧩 Выбери интересы (можно несколько):", call.message.chat.id, call.message.message_id, reply_markup=kb)
 
+
     elif cd.startswith("s_int_"):
         val = cd.split("_")[2]
         if "interests" not in settings:
             settings["interests"] = []
+
 
         if val == "done" or val == "back":
             users_col.update_one({"_id": uid}, {"$set": {"search_settings": settings}})
@@ -623,15 +758,18 @@ def search_settings_callbacks(call):
                                           reply_markup=get_search_multi_kb(settings["interests"], INTERESTS, "s_int"))
         bot.answer_callback_query(call.id)
 
+
     elif cd == "s_character":
         if "character" not in settings: settings["character"] = []
         kb = get_search_multi_kb(settings["character"], CHARACTERS, "s_char")
         bot.edit_message_text("🎭 Выбери характер (можно несколько):", call.message.chat.id, call.message.message_id, reply_markup=kb)
 
+
     elif cd.startswith("s_char_"):
         val = cd.split("_")[2]
         if "character" not in settings:
             settings["character"] = []
+
 
         if val == "done" or val == "back":
             users_col.update_one({"_id": uid}, {"$set": {"search_settings": settings}})
@@ -647,16 +785,20 @@ def search_settings_callbacks(call):
                                           reply_markup=get_search_multi_kb(settings["character"], CHARACTERS, "s_char"))
         bot.answer_callback_query(call.id)
 
+
     elif cd == "s_back_menu":
         txt, kb = get_search_menu(uid)
         bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
 
+
 @bot.message_handler(func=lambda m: m.from_user.id in pending_search and pending_search[m.from_user.id].get("action"))
 def search_text_input(message):
     uid = message.from_user.id
+    touch_activity(uid)
     action = pending_search[uid].pop("action")
     user = get_user(uid)
     settings = user.setdefault("search_settings", {})
+
 
     if action == "set_city":
         settings["city"] = None if message.text.lower() == "любой" else message.text
@@ -667,16 +809,22 @@ def search_text_input(message):
         except:
             bot.reply_to(message, "Формат: 18-25")
 
+
     users_col.update_one({"_id": uid}, {"$set": {"search_settings": settings}})
+
 
     txt, kb = get_search_menu(uid)
     bot.edit_message_text(txt, message.chat.id, pending_search[uid]["menu_msg_id"], reply_markup=kb, parse_mode="HTML")
     bot.delete_message(message.chat.id, message.message_id)
 
+
 # ================= ВСПОМОГАТЕЛЬНАЯ ФУНКЦИЯ КАРТОЧКИ =================
 def get_candidate_view(target, uid):
     data = target["profile"]
     target_id = target["_id"]
+    unique_views = get_unique_viewers_count(target)
+    activity_status = format_activity_status(target.get("last_seen"))
+
 
     txt = (
         "〔 <b>SYSTEM: CANDIDATE FOUND</b> 〕\n\n"
@@ -684,6 +832,8 @@ def get_candidate_view(target, uid):
         f"👤 <b>Имя:</b> {data.get('name')}\n"
         f"🎂 <b>Возраст:</b> {data.get('age')}\n"
         f"📍 <b>Город:</b> {data.get('city')}\n"
+        f"🕒 <b>Активность:</b> {activity_status}\n"
+        f"👁 <b>Уникальных глаз:</b> {unique_views}\n"
     )
     if data.get("purpose"):
         txt += f"🎯 <b>Цель:</b> {PURPOSES.get(data['purpose'], data['purpose'])}\n"
@@ -694,7 +844,9 @@ def get_candidate_view(target, uid):
         chars = [CHARACTERS.get(c, c) for c in data['character']]
         txt += f"🎭 <b>Характер:</b> {', '.join(chars)}\n"
 
+
     txt += f"\n📝 <b>О себе:</b>\n<i>{data.get('bio')}</i>\n"
+
 
     flags_count = target.get("flags_count", {})
     top_flags = [
@@ -707,7 +859,9 @@ def get_candidate_view(target, uid):
             emoji, title, caption = FLAGS[k]
             txt += f"• {emoji} <b>{title}</b> ×{cnt} — <i>{caption}</i>\n"
 
+
     txt += "</blockquote>"
+
 
     kb = types.InlineKeyboardMarkup()
     
@@ -728,6 +882,7 @@ def get_candidate_view(target, uid):
     kb.add(*row3)
     return txt, kb
 
+
 # ================= ЛОГИКА ПОИСКА =================
 def start_actual_search(uid, chat_id):
     user = get_user(uid)
@@ -736,23 +891,30 @@ def start_actual_search(uid, chat_id):
     seen = user.get("seen", [])
     seen.append(uid)
 
+
     query = {"_id": {"$nin": seen}, "status": "adult", "profile.name": {"$exists": True}}
 
+
     if settings.get("city"): query["profile.city"] = settings["city"]
+
 
     sg = settings.get("search_gender")
     if sg in ("male", "female"):
         query["profile.gender"] = sg
 
+
     candidates = list(users_col.find(query))
+
 
     scored = []
     for cand in candidates:
         score = 0
         c_prof = cand.get("profile", {})
 
+
         if settings.get("purpose") and c_prof.get("purpose") == settings["purpose"]: score += 5
         if prof.get("purpose") and c_prof.get("purpose") == prof["purpose"]: score += 2
+
 
         c_int = set(c_prof.get("interests", []))
         s_int = set(settings.get("interests", []))
@@ -760,16 +922,20 @@ def start_actual_search(uid, chat_id):
         score += len(c_int.intersection(s_int)) * 3
         score += len(c_int.intersection(p_int)) * 2
 
+
         c_char = set(c_prof.get("character", []))
         s_char = set(settings.get("character", []))
         p_char = set(prof.get("character", []))
         score += len(c_char.intersection(s_char)) * 3
         score += len(c_char.intersection(p_char)) * 2
 
+
         scored.append((score, cand))
+
 
     scored.sort(key=lambda x: x[0], reverse=True)
     valid_candidates = [c for s, c in scored]
+
 
     if not valid_candidates:
         txt = (
@@ -789,22 +955,28 @@ def start_actual_search(uid, chat_id):
         bot.send_message(chat_id, txt, reply_markup=kb, parse_mode="HTML")
         return
 
+
     send_candidate(chat_id, uid, valid_candidates)
+
 
 def send_candidate(chat_id, uid, candidates_list):
     if not candidates_list:
         bot.send_message(chat_id, "Анкеты закончились. Заходи позже! 🕊")
         return
 
+
     target = candidates_list.pop(0)
     pending_search[uid] = {"queue": candidates_list, "current_target_id": target["_id"]}
+
 
     txt, kb = get_candidate_view(target, uid)
     bot.send_photo(chat_id, target["profile"]["photo"], caption=txt, reply_markup=kb, parse_mode="HTML")
 
+
 @bot.callback_query_handler(func=lambda c: c.data in ("s_clear_filters", "s_open_menu"))
 def no_matches_actions(call):
     uid = call.from_user.id
+    touch_activity(uid)
     if call.data == "s_clear_filters":
         user = get_user(uid)
         users_col.update_one({"_id": uid}, {"$unset": {"search_settings": ""}})
@@ -814,13 +986,17 @@ def no_matches_actions(call):
         txt, kb = get_search_menu(uid)
         bot.edit_message_text(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
 
+
 @bot.callback_query_handler(func=lambda c: c.data.startswith("like_") or c.data.startswith("pass_"))
 def like_pass(call):
     uid = call.from_user.id
+    touch_activity(uid)
     action, target_id = call.data.split("_")
     target_id = int(target_id)
 
+
     bot.delete_message(call.message.chat.id, call.message.message_id)
+
 
     if action == "pass":
         users_col.update_one({"_id": uid}, {"$addToSet": {"seen": target_id}})
@@ -848,8 +1024,10 @@ def like_pass(call):
                 )
             except: pass
 
+
     if uid in pending_search and "queue" in pending_search[uid]:
         send_candidate(call.message.chat.id, uid, pending_search[uid]["queue"])
+
 
 # ================= МЕХАНИКА МЕТОК =================
 def build_flags_kb(target_id: int) -> types.InlineKeyboardMarkup:
@@ -862,18 +1040,22 @@ def build_flags_kb(target_id: int) -> types.InlineKeyboardMarkup:
     kb.add(types.InlineKeyboardButton("⬅️ Назад к анкете", callback_data=f"flag_back_{target_id}"))
     return kb
 
+
 @bot.callback_query_handler(func=lambda c: c.data.startswith("flag_menu_"))
 def flag_menu(call):
     target_id = int(call.data.split("_")[2])
     uid = call.from_user.id
+    touch_activity(uid)
     
     already = flag_events_col.find_one({"from_user_id": uid, "target_user_id": target_id})
     if already:
         return bot.answer_callback_query(call.id, "Ты уже вынес свой вердикт этому экземпляру. Одной метки достаточно.", show_alert=True)
 
+
     target = get_user(target_id)
     if not target:
         return bot.answer_callback_query(call.id, "Эта анкета уже удалена.", show_alert=True)
+
 
     txt = (
         "⟡ <b>VERDICT MODE</b> ⟡\n\n"
@@ -891,29 +1073,37 @@ def flag_menu(call):
     )
     bot.answer_callback_query(call.id)
 
+
 @bot.callback_query_handler(func=lambda c: c.data.startswith("flag_back_"))
 def flag_back(call):
+    touch_activity(call.from_user.id)
     target_id = int(call.data.split("_")[2])
     target = get_user(target_id)
     if not target:
         return bot.answer_callback_query(call.id, "Эта анкета уже удалена.", show_alert=True)
 
+
     txt, kb = get_candidate_view(target, call.from_user.id)
     bot.edit_message_caption(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
     bot.answer_callback_query(call.id)
+
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("flag_set_"))
 def flag_set(call):
     parts = call.data.split("_", 3)
     sender_id = call.from_user.id
+    touch_activity(sender_id)
     target_id = int(parts[2])
     flag_key = parts[3]
+
 
     if flag_key not in FLAGS:
         return bot.answer_callback_query(call.id, "Неизвестная метка.", show_alert=True)
 
+
     if sender_id == target_id:
         return bot.answer_callback_query(call.id, "Себе метку повесить нельзя.", show_alert=True)
+
 
     already_any_flag = flag_events_col.find_one({
         "from_user_id": sender_id,
@@ -923,7 +1113,9 @@ def flag_set(call):
     if already_any_flag:
         return bot.answer_callback_query(call.id, "Ты уже вынес свой вердикт этому экземпляру. Одной метки достаточно.", show_alert=True)
 
+
     emoji, title, caption = FLAGS[flag_key]
+
 
     updated_target = users_col.find_one_and_update(
         {"_id": target_id},
@@ -932,6 +1124,7 @@ def flag_set(call):
     )
     if not updated_target:
         return bot.answer_callback_query(call.id, "Анкета удалена.", show_alert=True)
+
 
     flag_events_col.insert_one({
         "from_user_id": sender_id,
@@ -942,20 +1135,26 @@ def flag_set(call):
         "created_at": datetime.now(timezone.utc),
     })
 
+
     bot.answer_callback_query(call.id, f"Метка {emoji} {title} прилетела.", show_alert=False)
+
 
     txt, kb = get_candidate_view(updated_target, sender_id)
     bot.edit_message_caption(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
+
 
 # ================= МЕХАНИКА ВАЙБОВ =================
 @bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_menu_"))
 def vibe_menu(call):
     uid = call.from_user.id
+    touch_activity(uid)
     target_id = int(call.data.split("_")[2])
+
 
     user = get_user(uid)
     if target_id in user.get("sent_vibes", []):
         return bot.answer_callback_query(call.id, "Ты уже отправлял ему знак, не будь навязчивым 🤫", show_alert=True)
+
 
     kb = types.InlineKeyboardMarkup(row_width=3)
     buttons = []
@@ -963,6 +1162,7 @@ def vibe_menu(call):
         buttons.append(types.InlineKeyboardButton(val[0], callback_data=f"vibe_send_{target_id}_{key}"))
     kb.add(*buttons)
     kb.add(types.InlineKeyboardButton("⬅️ Назад к анкете", callback_data=f"vibe_back_{target_id}"))
+
 
     txt = (
         "⟡ <b>VIBE DELIVERY</b> ⟡\n\n"
@@ -973,33 +1173,43 @@ def vibe_menu(call):
     )
     bot.edit_message_caption(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
 
+
 @bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_back_"))
 def vibe_back(call):
+    touch_activity(call.from_user.id)
     target_id = int(call.data.split("_")[2])
     target = get_user(target_id)
 
+
     if not target:
         return bot.answer_callback_query(call.id, "Эта анкета уже удалена.", show_alert=True)
+
 
     txt, kb = get_candidate_view(target, call.from_user.id)
     bot.edit_message_caption(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
     bot.answer_callback_query(call.id)
 
+
 @bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_send_"))
 def vibe_send(call):
     parts = call.data.split("_")
     sender_id = call.from_user.id
+    touch_activity(sender_id)
     target_id = int(parts[2])
     vibe_key = parts[3]
+
 
     user = get_user(sender_id)
     if target_id in user.get("sent_vibes", []):
         return bot.answer_callback_query(call.id, "Ты уже отправлял ему знак, не будь навязчивым 🤫", show_alert=True)
 
+
     users_col.update_one({"_id": sender_id}, {"$addToSet": {"sent_vibes": target_id}})
     users_col.update_one({"_id": target_id}, {"$inc": {f"received_vibes.{vibe_key}": 1}})
 
+
     emoji, name, phrase = VIBES[vibe_key]
+
 
     try:
         kb = types.InlineKeyboardMarkup()
@@ -1007,6 +1217,7 @@ def vibe_send(call):
             types.InlineKeyboardButton("👀 ПОСМОТРЕТЬ", callback_data=f"vibe_view_{sender_id}"),
             types.InlineKeyboardButton("🎁 ОТПРАВИТЬ В ОТВЕТ", callback_data=f"vibe_reply_{sender_id}")
         )
+
 
         txt = (
             f"🎁 <b>Тебе прилетел знак внимания!</b>\n\n"
@@ -1018,21 +1229,28 @@ def vibe_send(call):
     except:
         pass
 
+
     bot.delete_message(call.message.chat.id, call.message.message_id)
     bot.send_message(call.message.chat.id, "Знак отправлен. Жди реакции 🤫")
+
 
     if sender_id in pending_search and "queue" in pending_search[sender_id]:
         send_candidate(call.message.chat.id, sender_id, pending_search[sender_id]["queue"])
 
+
 @bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_view_"))
 def vibe_view(call):
+    touch_activity(call.from_user.id)
     sender_id = int(call.data.split("_")[2])
     sender_data = get_profile(sender_id)
+
 
     if not sender_data:
         return bot.answer_callback_query(call.id, "Этот пользователь уже удалил анкету 🥀", show_alert=True)
 
+
     bot.delete_message(call.message.chat.id, call.message.message_id)
+
 
     txt = (
         "〔 <b>SYSTEM: INCOGNITO</b> 〕\n\n"
@@ -1045,19 +1263,24 @@ def vibe_view(call):
         txt += f"\n📝 <b>О себе:</b>\n<i>{sender_data.get('bio')}</i>\n"
     txt += "</blockquote>"
 
+
     kb = types.InlineKeyboardMarkup()
     kb.add(
         types.InlineKeyboardButton("🎁 Отправить в ответ", callback_data=f"vibe_reply_{sender_id}"),
         types.InlineKeyboardButton("❌ Закрыть", callback_data="close_message")
     )
 
+
     bot.send_photo(call.message.chat.id, sender_data["photo"], caption=txt, reply_markup=kb, parse_mode="HTML")
     bot.answer_callback_query(call.id)
+
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_reply_"))
 def vibe_reply(call):
     target_id = int(call.data.split("_")[2])
     uid = call.from_user.id
+    touch_activity(uid)
+
 
     kb = types.InlineKeyboardMarkup(row_width=3)
     buttons = []
@@ -1065,6 +1288,7 @@ def vibe_reply(call):
         buttons.append(types.InlineKeyboardButton(val[0], callback_data=f"vibe_send_{target_id}_{key}"))
     kb.add(*buttons)
     kb.add(types.InlineKeyboardButton("⬅️ Отмена", callback_data=f"vibe_view_{target_id}"))
+
 
     txt = (
         "⟡ <b>VIBE DELIVERY</b> ⟡\n\n"
@@ -1074,9 +1298,12 @@ def vibe_reply(call):
     )
     bot.edit_message_caption(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
 
+
 @bot.callback_query_handler(func=lambda c: c.data == "close_message")
 def close_message(call):
+    touch_activity(call.from_user.id)
     bot.delete_message(call.message.chat.id, call.message.message_id)
+
 
 # ================= ЗАПУСК =================
 if __name__ == "__main__":
