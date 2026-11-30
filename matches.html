@@ -209,22 +209,19 @@
                 return;
             }
 
-            if (m.id) {
-                const tgUrl = `tg://user?id=${m.id}`;
-                if (Telegram.WebApp.openTelegramLink) {
-                    Telegram.WebApp.openTelegramLink(tgUrl);
-                } else {
-                    window.location.href = tgUrl;
-                }
-                return;
+            const fallbackText = m.id ? String(m.id) : (m.name || '');
+            if (fallbackText && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(fallbackText).catch(() => {});
             }
 
-            if (Telegram.WebApp.sendData) {
-                Telegram.WebApp.sendData(JSON.stringify({
-                    action: 'open_chat',
-                    target_id: m.id || null,
-                    name: m.name || ''
-                }));
+            const btn = document.getElementById(`chat-btn-${index}`);
+            if (btn) {
+                btn.textContent = m.id
+                    ? `⚠️ Юзернейма нет (ID ${m.id} скопирован)`
+                    : '⚠️ Нет юзернейма и ID';
+                setTimeout(() => {
+                    btn.textContent = '💬 Написать';
+                }, 3000);
             }
         }
 
@@ -243,7 +240,7 @@
                     <div class="match-meta">
                         <div class="match-name">${m.name || 'Без имени'}, ${m.age || '—'}${m.is_fake ? `<span class="fake-tag">фейк</span>` : ''}</div>
                         <div class="match-sub">📍 ${m.city || 'Город не указан'}</div>
-                        <button type="button" class="chat-btn" onclick="writeToMatch(${idx})">💬 Написать</button>
+                        <button type="button" id="chat-btn-${idx}" class="chat-btn" onclick="writeToMatch(${idx})">💬 Написать</button>
                     </div>
                 </div>
             `).join('');
@@ -296,4 +293,4 @@
         loadMatches();
     </script>
 </body>
-    </html>
+</html>
