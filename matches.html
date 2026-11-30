@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Твои мэтчи</title>
+    <title>Взаимные симпатии</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Marck+Script&display=swap" rel="stylesheet">
@@ -15,439 +15,298 @@
         }
         body {
             background:
-                radial-gradient(circle at 12% 10%, rgba(168, 85, 247, 0.24), transparent 42%),
-                radial-gradient(circle at 88% 22%, rgba(236, 72, 153, 0.2), transparent 45%),
-                radial-gradient(circle at 50% 88%, rgba(163, 230, 53, 0.15), transparent 50%),
+                radial-gradient(circle at 15% 12%, rgba(167, 139, 250, 0.14), transparent 45%),
+                radial-gradient(circle at 85% 20%, rgba(45, 212, 191, 0.10), transparent 48%),
                 #120e1a;
-            color: #f8fafc;
+            color: #f1f5f9;
             margin: 0;
-            padding: 20px;
+            padding: 16px 16px 86px 16px;
             display: flex;
             flex-direction: column;
             align-items: center;
             min-height: 100vh;
         }
-        .card {
-            background: linear-gradient(160deg, rgba(35, 23, 56, 0.94), rgba(20, 16, 31, 0.96));
-            border: 1px solid rgba(192, 132, 252, 0.38);
-            border-radius: 26px 18px 28px 16px;
-            width: 100%;
-            max-width: 400px;
-            overflow: hidden;
-            box-shadow:
-                0 14px 36px rgba(0, 0, 0, 0.65),
-                0 0 22px rgba(168, 85, 247, 0.18);
-            margin-bottom: 18px;
-        }
-        .content {
-            padding: 20px;
-        }
         h1 {
             text-align: center;
-            font-size: 34px;
+            font-size: 29px;
             font-weight: 400;
             margin-top: 0;
-            margin-bottom: 18px;
-            letter-spacing: 1px;
-            color: #f0abfc;
-            text-shadow:
-                2px 2px 0 rgba(236, 72, 153, 0.45),
-                -2px -1px 0 rgba(163, 230, 53, 0.3);
-            transform: rotate(-1.5deg);
+            margin-bottom: 16px;
+            letter-spacing: 0.5px;
+            color: #e2e8f0;
         }
-        .section-box {
-            padding: 14px;
-            background: rgba(43, 28, 68, 0.72);
-            border: 1px solid rgba(192, 132, 252, 0.3);
-            border-radius: 18px 11px 19px 12px;
-        }
-        .section-title {
-            color: #f5d0fe;
-            margin-bottom: 12px;
-            display: block;
-            font-size: 21px;
-        }
-        .match-card {
-            display: flex;
-            align-items: flex-start;
-            gap: 12px;
-            background: rgba(46, 26, 74, 0.88);
-            border: 1px solid rgba(236, 72, 153, 0.42);
-            border-radius: 18px 11px 16px 12px;
-            padding: 12px;
-            margin-bottom: 12px;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-        }
-        .match-card:last-child {
-            margin-bottom: 0;
-        }
-        .match-avatar {
-            width: 64px;
-            height: 64px;
-            border-radius: 18px 10px 17px 11px;
-            object-fit: cover;
-            background-color: #160d24;
-            border: 2px solid rgba(163, 230, 53, 0.65);
-            box-shadow: 2px 2px 0 rgba(236, 72, 153, 0.55);
-            flex-shrink: 0;
-        }
-        .match-meta {
-            flex: 1;
-            min-width: 0;
-        }
-        .match-name {
-            font-size: 22px;
-            color: #fdf4ff;
-            line-height: 1.2;
-        }
-        .match-sub {
-            font-size: 18px;
-            color: #f0abfc;
-            margin-top: 3px;
-        }
-        .fake-tag {
-            display: inline-block;
-            font-size: 15px;
-            background-color: rgba(15, 10, 24, 0.85);
-            border: 1px solid rgba(192, 132, 252, 0.35);
-            color: #bef264;
-            padding: 1px 7px;
-            border-radius: 8px;
-            margin-left: 6px;
-        }
-        .chat-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            margin-top: 9px;
-            padding: 6px 15px;
-            background: linear-gradient(135deg, rgba(168, 85, 247, 0.34), rgba(236, 72, 153, 0.36));
-            border: 1px solid rgba(190, 242, 100, 0.72);
-            border-radius: 14px 9px 15px 10px;
-            color: #bef264;
-            font-size: 19px;
-            cursor: pointer;
-            box-shadow: 0 0 12px rgba(168, 85, 247, 0.25);
-        }
-        .chat-btn:active {
-            transform: scale(0.96);
-            border-color: #f43f5e;
-            color: #f9a8d4;
-        }
-        .chat-header-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            margin-bottom: 12px;
-            padding-bottom: 10px;
-            border-bottom: 1px dashed rgba(192, 132, 252, 0.35);
-        }
-        .chat-peer-title {
-            font-size: 23px;
-            color: #f0abfc;
-            line-height: 1.2;
-        }
-        .small-back-btn {
-            padding: 5px 12px;
-            background: rgba(168, 85, 247, 0.24);
-            border: 1px solid rgba(244, 114, 182, 0.55);
-            border-radius: 13px 9px 14px 10px;
-            color: #ffffff;
-            font-size: 18px;
-            cursor: pointer;
-            flex-shrink: 0;
-        }
-        .messages-box {
-            min-height: 160px;
-            max-height: 300px;
-            overflow-y: auto;
+        .matches-container {
+            width: 100%;
+            max-width: 400px;
             display: flex;
             flex-direction: column;
-            gap: 8px;
-            padding: 10px;
-            background: rgba(16, 10, 26, 0.75);
-            border: 1px solid rgba(192, 132, 252, 0.25);
-            border-radius: 16px 11px 17px 12px;
-            margin-bottom: 12px;
+            gap: 12px;
         }
-        .msg-bubble {
-            max-width: 82%;
-            padding: 8px 12px;
-            border-radius: 15px 10px 14px 11px;
-            font-size: 19px;
-            line-height: 1.25;
-            word-break: break-word;
-        }
-        .msg-me {
-            align-self: flex-end;
-            background: linear-gradient(135deg, rgba(168, 85, 247, 0.42), rgba(236, 72, 153, 0.42));
-            border: 1px solid rgba(190, 242, 100, 0.55);
-            color: #fdf4ff;
-        }
-        .chat-input-row {
+        .match-card {
+            background: linear-gradient(165deg, rgba(30, 24, 43, 0.96), rgba(18, 14, 26, 0.98));
+            border: 1px solid rgba(167, 139, 250, 0.28);
+            border-radius: 18px;
+            overflow: hidden;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
             display: flex;
-            gap: 8px;
             align-items: center;
+            padding: 10px;
+            gap: 12px;
         }
-        .chat-input {
-            flex: 1;
-            min-width: 0;
-            padding: 9px 12px;
-            background: rgba(20, 12, 34, 0.9);
-            border: 1px solid rgba(192, 132, 252, 0.5);
-            border-radius: 15px 10px 16px 11px;
-            color: #f8fafc;
-            font-size: 19px;
-            outline: none;
-        }
-        .chat-input:focus {
-            border-color: #bef264;
-        }
-        .send-btn {
-            padding: 9px 15px;
-            background: rgba(163, 230, 53, 0.2);
-            border: 1px solid #bef264;
-            border-radius: 15px 10px 16px 11px;
-            color: #bef264;
-            font-size: 19px;
-            cursor: pointer;
+        .avatar {
+            width: 68px;
+            height: 68px;
+            border-radius: 14px;
+            object-fit: cover;
+            background-color: #1e182b;
+            border: 1px solid rgba(45, 212, 191, 0.5);
             flex-shrink: 0;
         }
-        .status-text {
-            text-align: center;
-            color: #d8b4fe;
-            font-size: 21px;
-            line-height: 1.35;
-            padding: 10px 4px;
+        .info {
+            flex: 1;
+            min-width: 0;
         }
-        .retry-btn {
+        .name {
+            font-size: 22px;
+            color: #f8fafc;
+            margin-bottom: 3px;
+            line-height: 1.2;
+        }
+        .city {
+            font-size: 17px;
+            color: #cbd5e1;
+        }
+        .fake-badge {
             display: inline-block;
-            margin-top: 14px;
-            padding: 9px 20px;
-            background: rgba(163, 230, 53, 0.18);
-            border: 1px solid #bef264;
-            color: #bef264;
-            border-radius: 16px 10px 16px 11px;
-            font-size: 20px;
+            font-size: 13px;
+            background-color: rgba(18, 14, 26, 0.9);
+            color: #99f6e4;
+            padding: 1px 6px;
+            border-radius: 6px;
+            margin-left: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+        }
+        .actions {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .btn {
+            background: rgba(167, 139, 250, 0.16);
+            color: #f1f5f9;
+            border: 1px solid rgba(167, 139, 250, 0.45);
+            padding: 6px 11px;
+            border-radius: 11px;
+            font-size: 16px;
             cursor: pointer;
+            text-decoration: none;
+            text-align: center;
+        }
+        .btn:active {
+            transform: scale(0.97);
+        }
+        .btn-chat {
+            background: rgba(45, 212, 191, 0.16);
+            border-color: rgba(45, 212, 191, 0.65);
+            color: #99f6e4;
+        }
+        .loading, .empty {
+            text-align: center;
+            font-size: 21px;
+            color: #cbd5e1;
+            margin-top: 48px;
+            line-height: 1.35;
         }
         .close-btn {
             display: block;
             width: 100%;
             max-width: 400px;
-            padding: 14px;
-            background: linear-gradient(135deg, rgba(62, 31, 99, 0.9), rgba(88, 28, 72, 0.9));
-            border: 1px solid rgba(244, 114, 182, 0.45);
-            color: #ffffff;
+            padding: 11px;
+            background: rgba(36, 29, 52, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.32);
+            color: #f1f5f9;
             text-align: center;
-            border-radius: 18px 12px 19px 11px;
-            font-size: 22px;
+            border-radius: 14px;
+            font-size: 19px;
             text-decoration: none;
+            margin-top: 18px;
             cursor: pointer;
         }
         .close-btn:active {
             transform: scale(0.98);
         }
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(18, 14, 26, 0.96);
+            backdrop-filter: blur(8px);
+            border-top: 1px solid rgba(148, 163, 184, 0.24);
+            display: flex;
+            justify-content: space-around;
+            padding: 7px 8px 10px 8px;
+            z-index: 100;
+        }
+        .nav-btn {
+            flex: 1;
+            max-width: 136px;
+            background: transparent;
+            border: 1px solid transparent;
+            color: #94a3b8;
+            font-size: 16px;
+            line-height: 1.15;
+            padding: 6px 5px;
+            border-radius: 11px;
+            cursor: pointer;
+        }
+        .nav-btn.active {
+            background: rgba(167, 139, 250, 0.18);
+            border-color: rgba(45, 212, 191, 0.5);
+            color: #f1f5f9;
+        }
     </style>
 </head>
 <body>
 
-    <div id="main-screen" class="card">
-        <div class="content">
-            <h1>🔥 ТВОИ МЭТЧИ</h1>
-            <div id="matches-container" class="section-box">
-                <div class="status-text">Загрузка...</div>
-            </div>
-        </div>
+    <h1>ВЗАИМНЫЕ СИМПАТИИ</h1>
+
+    <div id="matches-list" class="matches-container">
+        <div class="loading">Загрузка мэтчей...</div>
     </div>
 
     <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
+
+    <div id="bottom-nav" class="bottom-nav" style="display: none;">
+        <button id="nav-vizitka" class="nav-btn" onclick="goTab('vizitka')">🪪 Визитка</button>
+        <button id="nav-matches" class="nav-btn active" onclick="goTab('matches')">🔥 Мэтчи</button>
+        <button id="nav-reputation" class="nav-btn" onclick="goTab('reputation')">🎭 Вайбы и метки</button>
+    </div>
 
     <script>
         Telegram.WebApp.ready();
         Telegram.WebApp.expand();
 
         const urlParams = new URLSearchParams(window.location.search);
-        const uid = urlParams.get('uid') || Telegram.WebApp.initDataUnsafe?.user?.id || '';
+        const uid = urlParams.get('uid');
+        const viewerId = Telegram.WebApp.initDataUnsafe?.user?.id || 0;
+        const isOwnMatches = Boolean(uid) && (!viewerId || String(viewerId) === String(uid));
 
-        let matchesList = [];
-        let loadTimer = null;
-        let currentPeerId = null;
-
-        function getStorageKey() {
-            return `psycho_chats_${uid || Telegram.WebApp.initDataUnsafe?.user?.id || 'default'}`;
+        if (isOwnMatches) {
+            document.getElementById('bottom-nav').style.display = 'flex';
         }
 
-        function loadStore() {
-            try {
-                return JSON.parse(localStorage.getItem(getStorageKey()) || '{}');
-            } catch {
-                return {};
+        function goTab(tabName) {
+            if (!uid) return;
+            if (tabName === 'matches') {
+                window.location.href = `/matches?uid=${uid}`;
+            } else {
+                window.location.href = `/profile?uid=${uid}&tab=${tabName}`;
             }
         }
 
-        function saveStore(store) {
+        function getOwnerId() {
+            return String(uid || viewerId || 'default');
+        }
+
+        function getStorageKey() {
+            return `psycho_chats_${getOwnerId()}`;
+        }
+
+        function loadChatsStore() {
+            const keys = [getStorageKey(), 'psycho_chats_default'];
+            const merged = {};
+            for (const k of keys) {
+                try {
+                    const part = JSON.parse(localStorage.getItem(k) || '{}');
+                    for (const [peerKey, thread] of Object.entries(part)) {
+                        if (!merged[peerKey]) {
+                            merged[peerKey] = thread;
+                        } else {
+                            const existingMsgs = merged[peerKey].messages || [];
+                            const incomingMsgs = thread.messages || [];
+                            merged[peerKey].messages = existingMsgs.length >= incomingMsgs.length ? existingMsgs : incomingMsgs;
+                            if (thread.name) merged[peerKey].name = thread.name;
+                            if (thread.photo) merged[peerKey].photo = thread.photo;
+                        }
+                    }
+                } catch {}
+            }
+            return merged;
+        }
+
+        function saveChatsStore(store) {
             try {
                 localStorage.setItem(getStorageKey(), JSON.stringify(store));
             } catch {}
         }
 
-        function openInlineChat(peerId) {
-            currentPeerId = String(peerId);
-            const store = loadStore();
-            const thread = store[currentPeerId];
-            if (!thread) return;
-
-            const msgsHTML = thread.messages && thread.messages.length
-                ? thread.messages.map(m => `<div class="msg-bubble msg-me">${m.text}</div>`).join('')
-                : `<div class="status-text">Напиши первое сообщение. Хочешь — скинь свой @username сама.</div>`;
-
-            document.getElementById('main-screen').innerHTML = `
-                <div class="content">
-                    <div class="chat-header-bar">
-                        <div class="chat-peer-title">💬 ${thread.name}</div>
-                        <button type="button" class="small-back-btn" onclick="renderMatches()">⬅️ Мэтчи</button>
-                    </div>
-                    <div id="messages-box" class="messages-box">
-                        ${msgsHTML}
-                    </div>
-                    <div class="chat-input-row">
-                        <input id="chat-input" type="text" class="chat-input" placeholder="Написать сообщение..." onkeydown="if(event.key==='Enter') sendInlineMessage()">
-                        <button type="button" class="send-btn" onclick="sendInlineMessage()">➤</button>
-                    </div>
-                </div>
-            `;
-
-            const box = document.getElementById('messages-box');
-            if (box) box.scrollTop = box.scrollHeight;
-        }
-
-        function sendInlineMessage() {
-            if (!currentPeerId) return;
-            const input = document.getElementById('chat-input');
-            if (!input) return;
-            const text = input.value.trim();
-            if (!text) return;
-
-            const store = loadStore();
-            if (!store[currentPeerId]) return;
-            store[currentPeerId].messages = store[currentPeerId].messages || [];
-            store[currentPeerId].messages.push({
-                from: 'me',
-                text: text,
-                ts: Date.now()
-            });
-            saveStore(store);
-            input.value = '';
-            openInlineChat(currentPeerId);
-        }
-
-        function writeToMatch(index) {
-            const m = matchesList[index];
-            if (!m) return;
-
-            const peerId = String(m.id || `match_${index}`);
-            const peerName = m.name ? `${m.name}${m.age ? `, ${m.age}` : ''}` : `Собеседник #${peerId}`;
-            const peerPhoto = m.photo || '';
-
-            const store = loadStore();
-            if (!store[peerId]) {
-                store[peerId] = {
-                    peerId: peerId,
-                    name: peerName,
-                    photo: peerPhoto,
+        function openChatWith(peerId, peerName, peerPhoto) {
+            if (!uid) return;
+            const key = String(peerId);
+            const store = loadChatsStore();
+            if (!store[key]) {
+                store[key] = {
+                    peerId: key,
+                    name: peerName || `Собеседник #${key}`,
+                    photo: peerPhoto || '',
                     messages: []
                 };
             } else {
-                store[peerId].name = peerName;
-                if (peerPhoto) store[peerId].photo = peerPhoto;
+                if (peerName) store[key].name = peerName;
+                if (peerPhoto) store[key].photo = peerPhoto;
             }
-            saveStore(store);
+            saveChatsStore(store);
 
-            openInlineChat(peerId);
+            const qName = encodeURIComponent(store[key].name);
+            const qPhoto = encodeURIComponent(store[key].photo || '');
+            window.location.href = `/profile?uid=${uid}&chat_peer_id=${encodeURIComponent(key)}&chat_peer_name=${qName}&chat_peer_photo=${qPhoto}`;
         }
 
-        function renderMatches() {
-            clearTimeout(loadTimer);
-            currentPeerId = null;
-
-            document.getElementById('main-screen').innerHTML = `
-                <div class="content">
-                    <h1>🔥 ТВОИ МЭТЧИ</h1>
-                    <div id="matches-container" class="section-box"></div>
-                </div>
-            `;
-
-            const container = document.getElementById('matches-container');
-
-            if (!matchesList.length) {
-                container.innerHTML = `<div class="status-text">Взаимных симпатий пока нет.</div>`;
-                return;
-            }
-
-            const cardsHTML = matchesList.map((m, idx) => `
-                <div class="match-card">
-                    ${m.photo ? `<img src="${m.photo}" class="match-avatar">` : `<div class="match-avatar"></div>`}
-                    <div class="match-meta">
-                        <div class="match-name">${m.name || 'Без имени'}, ${m.age || '—'}${m.is_fake ? `<span class="fake-tag">фейк</span>` : ''}</div>
-                        <div class="match-sub">📍 ${m.city || 'Город не указан'}</div>
-                        <button type="button" id="chat-btn-${idx}" class="chat-btn" onclick="writeToMatch(${idx})">💬 Написать</button>
-                    </div>
-                </div>
-            `).join('');
-
-            container.innerHTML = `
-                <span class="section-title">Взаимные симпатии (${matchesList.length})</span>
-                ${cardsHTML}
-            `;
-        }
-
-        function showError(msg) {
-            clearTimeout(loadTimer);
-            const container = document.getElementById('matches-container');
-            if (container) {
-                container.innerHTML = `
-                    <div class="status-text">
-                        <div>${msg}</div>
-                        <button type="button" class="retry-btn" onclick="loadMatches()">Попробовать ещё раз</button>
-                    </div>
-                `;
-            }
-        }
-
-        function loadMatches() {
-            const container = document.getElementById('matches-container');
-            if (!uid) {
-                showError('Не найден ID пользователя.');
-                return;
-            }
-
-            if (container) {
-                container.innerHTML = `<div class="status-text">Загрузка...</div>`;
-            }
-            clearTimeout(loadTimer);
-            loadTimer = setTimeout(() => {
-                showError('Сервер долго отвечает...');
-            }, 8000);
-
+        if (!uid) {
+            document.getElementById('matches-list').innerHTML = '<div class="empty">Ошибка: ID пользователя не найден.</div>';
+        } else {
             fetch(`/api/matches/${uid}`)
-                .then(res => res.json())
+                .then(response => response.json())
                 .then(data => {
-                    clearTimeout(loadTimer);
+                    const container = document.getElementById('matches-list');
                     if (data.error) {
-                        showError(data.error);
+                        container.innerHTML = `<div class="empty">${data.error}</div>`;
                         return;
                     }
-                    matchesList = data.matches || [];
-                    renderMatches();
+
+                    const matches = data.matches || [];
+                    if (matches.length === 0) {
+                        container.innerHTML = '<div class="empty">Взаимных симпатий пока нет.<br>Продолжай искать, твой человек где-то рядом.</div>';
+                        return;
+                    }
+
+                    container.innerHTML = matches.map(m => {
+                        const safeName = (m.name || 'Без имени').replace(/'/g, "\\'");
+                        const safePhoto = (m.photo || '').replace(/'/g, "\\'");
+                        return `
+                        <div class="match-card">
+                            ${m.photo
+                                ? `<img src="${m.photo}" class="avatar">`
+                                : `<div class="avatar" style="display:flex;align-items:center;justify-content:center;color:#c4b5fd;font-size:14px;">Нет фото</div>`
+                            }
+                            <div class="info">
+                                <div class="name">${m.name || 'Без имени'}, ${m.age || '—'}${m.is_fake ? `<span class="fake-badge">фейк</span>` : ''}</div>
+                                <div class="city">📍 ${m.city || 'Город не указан'}</div>
+                            </div>
+                            <div class="actions">
+                                <a href="/profile?uid=${m.id}&viewer_id=${viewerId}" class="btn">Анкета</a>
+                                <button type="button" class="btn btn-chat" onclick="openChatWith('${m.id}', '${safeName}', '${safePhoto}')">Чат</button>
+                            </div>
+                        </div>
+                    `;
+                    }).join('');
                 })
                 .catch(() => {
-                    showError('Не удалось загрузить мэтчи.');
+                    document.getElementById('matches-list').innerHTML = '<div class="empty">Ошибка при загрузке мэтчей.</div>';
                 });
         }
-
-        loadMatches();
     </script>
 </body>
 </html>
