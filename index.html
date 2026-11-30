@@ -301,6 +301,18 @@
             font-size: 25px;
             color: #f0abfc;
             margin-top: 50px;
+            line-height: 1.35;
+        }
+        .retry-btn {
+            display: inline-block;
+            margin-top: 16px;
+            padding: 10px 22px;
+            background: rgba(163, 230, 53, 0.18);
+            border: 1px solid #bef264;
+            color: #bef264;
+            border-radius: 16px 10px 16px 11px;
+            font-size: 20px;
+            cursor: pointer;
         }
         .close-btn {
             display: block;
@@ -375,6 +387,7 @@
         let profileData = null;
         let matchesLoaded = false;
         let matchesList = [];
+        let slowHintTimer = null;
 
         const MOODS = {
             "free": "Свободен(на)",
@@ -394,15 +407,12 @@
                         </feMerge>
                     </filter>
                 </defs>
-                <!-- Рваный внешний хаос-контур -->
                 <path d="M12,18 L48,4 L92,16 L145,2 L205,15 L268,3 L325,17 L384,7 L394,55 L381,110 L396,172 L382,235 L395,295 L383,348 L330,356 L272,343 L210,357 L148,344 L85,356 L22,345 L6,292 L18,228 L5,165 L17,102 L4,45 Z"
                       fill="none" stroke="#ec4899" stroke-width="2.6" stroke-linejoin="round" filter="url(#psychoGlow)" opacity="0.95"/>
                 <path d="M18,9 L76,21 L130,6 L188,19 L250,5 L312,20 L375,11 L391,72 L378,136 L392,198 L377,264 L390,334 L340,350 L282,338 L220,352 L156,339 L96,351 L30,339 L10,278 L21,210 L8,142 L20,76 Z"
                       fill="none" stroke="#a3e635" stroke-width="2" stroke-dasharray="14 6 4 7" filter="url(#psychoGlow)" opacity="0.9"/>
                 <path d="M8,28 L64,12 L118,24 L176,10 L236,22 L296,9 L362,23 L388,88 L374,154 L389,220 L375,286 L386,342 L318,347 L254,355 L190,341 L126,354 L62,341 L14,349 L15,256 L4,188 L16,120 Z"
                       fill="none" stroke="#c084fc" stroke-width="2.2" opacity="0.88"/>
-
-                <!-- Безумные черкаши и спирали по углам -->
                 <path d="M6,34 C22,4 44,44 18,52 C2,57 12,12 52,14 C72,15 36,36 28,24"
                       fill="none" stroke="#f43f5e" stroke-width="2.4" stroke-linecap="round" filter="url(#psychoGlow)"/>
                 <path d="M352,10 C384,6 396,38 368,46 C350,51 364,16 390,28 C398,32 372,62 384,74"
@@ -411,17 +421,24 @@
                       fill="none" stroke="#bef264" stroke-width="2.4" stroke-linecap="round" filter="url(#psychoGlow)"/>
                 <path d="M348,346 C378,354 396,320 370,310 C354,304 366,342 392,332"
                       fill="none" stroke="#f0abfc" stroke-width="2.5" stroke-linecap="round" filter="url(#psychoGlow)"/>
-
-                <!-- Психо-глаз и зигзаги по краям -->
                 <path d="M168,11 Q198,-2 228,11 Q198,24 168,11 Z" fill="#120e1a" stroke="#bef264" stroke-width="2"/>
                 <circle cx="198" cy="11" r="4.5" fill="#f43f5e"/>
                 <circle cx="199.5" cy="9.5" r="1.5" fill="#ffffff"/>
-
                 <polyline points="4,115 19,124 3,134 21,144 4,154 18,163" fill="none" stroke="#f43f5e" stroke-width="2.1"/>
                 <polyline points="396,195 380,205 397,215 381,225 396,235 382,245" fill="none" stroke="#a3e635" stroke-width="2.1"/>
                 <path d="M150,350 L162,337 L173,353 L186,338 L198,354 L211,339 L223,353" fill="none" stroke="#ec4899" stroke-width="2.2"/>
             </svg>
         `;
+
+        function showLoadError(message) {
+            clearTimeout(slowHintTimer);
+            document.getElementById('app').innerHTML = `
+                <div class="loading">
+                    <div>${message}</div>
+                    <button class="retry-btn" onclick="loadProfile()">Попробовать ещё раз</button>
+                </div>
+            `;
+        }
 
         function setActiveNav(tabName) {
             ['vizitka', 'matches', 'reputation'].forEach(name => {
@@ -618,4 +635,64 @@
         }
 
         function switchTab(tabName) {
-            
+            if (!profileData) return;
+            setActiveNav(tabName);
+
+            if (tabName === 'vizitka') {
+                renderVizitka(profileData);
+            } else if (tabName === 'reputation') {
+                renderReputation(profileData);
+            } else if (tabName === 'matches') {
+                if (matchesLoaded) {
+                    renderMatchesList();
+                } else {
+                    document.getElementById('app').innerHTML = `<div class="loading">Загрузка мэтчей...</div>`;
+                    fetch(`/api/matches/${uid}`)
+                        .then(res => res.json())
+                        .then(resData => {
+                            matchesList = resData.matches || [];
+                            matchesLoaded = true;
+                            renderMatchesList();
+                        })
+                        .catch(() => {
+                            document.getElementById('app').innerHTML = `<div class="loading">Ошибка при загрузке мэтчей.</div>`;
+                        });
+                }
+            }
+        }
+
+        function loadProfile() {
+            if (!uid) {
+                document.getElementById('app').innerHTML = '<div class="loading">Ошибка: ID не найден.</div>';
+                return;
+            }
+
+            document.getElementById('app').innerHTML = '<div class="loading">Загрузка личного дела...</div>';
+            clearTimeout(slowHintTimer);
+            slowHintTimer = setTimeout(() => {
+                showLoadError('Сервер долго отвечает...');
+            }, 8000);
+
+            fetch(`/api/profile/${uid}?viewer_id=${viewerId}`)
+                .then(response => response.json())
+                .then(data => {
+                    clearTimeout(slowHintTimer);
+                    if (data.error) {
+                        showLoadError(data.error);
+                        return;
+                    }
+                    profileData = data;
+                    if (isOwnProfile) {
+                        document.getElementById('bottom-nav').style.display = 'flex';
+                    }
+                    renderVizitka(data);
+                })
+                .catch(() => {
+                    showLoadError('Не удалось догрузить дело.');
+                });
+        }
+
+        loadProfile();
+    </script>
+</body>
+    </html>
