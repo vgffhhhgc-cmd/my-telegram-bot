@@ -82,6 +82,17 @@
         .extra-list {
             color: #c7c7cc;
         }
+        .mood-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            margin-top: 10px;
+            margin-bottom: 15px;
+            background-color: #3a3a3c;
+            color: #34c759;
+        }
         .progress-container {
             margin-top: 20px;
         }
@@ -135,14 +146,18 @@
 
         const urlParams = new URLSearchParams(window.location.search);
         const uid = urlParams.get('uid');
-        
-        // ПОЛУЧАЕМ ID ТОГО, КТО СМОТРИТ
         const viewerId = Telegram.WebApp.initDataUnsafe?.user?.id || 0;
+
+        const MOODS = {
+            "free": "Свободен(на)",
+            "not_searching": "Не ищу",
+            "chat": "Хочу общаться",
+            "friendship": "Только дружба"
+        };
 
         if (!uid) {
             document.getElementById('app').innerHTML = '<div class="loading">Ошибка: ID не найден.</div>';
         } else {
-            // ПЕРЕДАЕМ viewer_id НА СЕРВЕР
             fetch(`/api/profile/${uid}?viewer_id=${viewerId}`)
                 .then(response => response.json())
                 .then(data => {
@@ -150,7 +165,7 @@
                         document.getElementById('app').innerHTML = `<div class="loading">${data.error}</div>`;
                         return;
                     }
-                    
+
                     let filled = 0;
                     if(data.name) filled++;
                     if(data.age) filled++;
@@ -181,12 +196,19 @@
                         `;
                     }
 
+                    let moodHTML = '';
+                    if (data.mood && MOODS[data.mood]) {
+                        moodHTML = `<div class="mood-badge">💭 ${MOODS[data.mood]}</div>`;
+                    }
+
                     document.getElementById('app').innerHTML = `
                         <div class="card">
                             ${data.photo ? `<img src="${data.photo}" class="photo">` : `<div class="photo" style="display:flex;align-items:center;justify-content:center;color:#8e8e93;">Нет фото</div>`}
                             <div class="content">
                                 <h1>🖤 ЛИЧНОЕ ДЕЛО</h1>
-                                
+
+                                ${moodHTML}
+
                                 <div class="info-row"><div class="info-label">Имя</div><div class="info-value">${data.name || '—'}</div></div>
                                 <div class="info-row"><div class="info-label">Возраст</div><div class="info-value">${data.age || '—'}</div></div>
                                 <div class="info-row"><div class="info-label">Пол</div><div class="info-value">${data.gender === 'male' ? 'Парень' : 'Девушка'}</div></div>
@@ -207,7 +229,7 @@
                                 </div>
                             </div>
                         </div>
-                        
+
                         <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
                     `;
                 })
