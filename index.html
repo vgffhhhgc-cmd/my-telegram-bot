@@ -501,6 +501,7 @@
         let matchesList = [];
         let slowHintTimer = null;
         let activePeer = null;
+        let chatPollTimer = null;
 
         const MOODS = {
             "free": "Свободен(на)",
@@ -542,6 +543,13 @@
                 <path d="M150,350 L162,337 L173,353 L186,338 L198,354 L211,339 L223,353" fill="none" stroke="#ec4899" stroke-width="2.2"/>
             </svg>
         `;
+
+        function stopChatPolling() {
+            if (chatPollTimer) {
+                clearInterval(chatPollTimer);
+                chatPollTimer = null;
+            }
+        }
 
         function getOwnerId() {
             return String(uid || viewerId || 'default');
@@ -617,6 +625,7 @@
         }
 
         function renderVizitka(data) {
+            stopChatPolling();
             let filled = 0;
             if (data.name) filled++;
             if (data.age) filled++;
@@ -702,16 +711,14 @@
             `;
         }
 
-        function renderChatsList() {
-            setActiveNav('vizitka');
+        function paintChatsList() {
             const store = loadChatsStore();
-            saveChatsStore(store);
             const threads = Object.values(store);
 
             let listHTML = `<div class="empty-text">Чатов пока нет. Напиши кому-нибудь из мэтчей — и диалог сохранится здесь.</div>`;
             if (threads.length > 0) {
                 listHTML = threads.map(t => {
-                    const lastMsg = t.messages && t.messages.length ? t.messages[t.messages.length - 1].text : 'Диалог открыт';
+                    const lastMsg = t.lastMessage || (t.messages && t.messages.length ? t.messages[t.messages.length - 1].text : 'Диалог открыт');
                     return `
                         <div class="match-card" onclick="openChatRoom('${t.peerId}')">
                             ${t.photo ? `<img src="${t.photo}" class="match-avatar">` : `<div class="match-avatar"></div>`}
@@ -724,6 +731,44 @@
                 }).join('');
             }
 
+            const box = document.getElementById('chats-list-box');
+            if (box) box.innerHTML = listHTML;
+        }
+
+        function syncThreadsFromServer() {
+            const owner = getOwnerId();
+            fetch(`/api/chat/threads/${owner}`)
+                .then(res => res.ok ? res.json() : null)
+                .then(data => {
+                    if (!data || !Array.isArray(data.threads)) return;
+                    const store = loadChatsStore();
+                    for (const srvThread of data.threads) {
+                        const pId = String(srvThread.peerId);
+                        if (!store[pId]) {
+                            store[pId] = {
+                                peerId: pId,
+                                name: srvThread.name || `Собеседник #${pId}`,
+                                photo: srvThread.photo || '',
+                                messages: []
+                            };
+                        } else {
+                            if (srvThread.name) store[pId].name = srvThread.name;
+                            if (srvThread.photo) store[pId].photo = srvThread.photo;
+                        }
+                        if (srvThread.lastMessage) {
+                            store[pId].lastMessage = srvThread.lastMessage;
+                        }
+                    }
+                    saveChatsStore(store);
+                    paintChatsList();
+                })
+                .catch(() => {});
+        }
+
+        function renderChatsList() {
+            stopChatPolling();
+            setActiveNav('vizitka');
+
             document.getElementById('app').innerHTML = `
                 <div class="card">
                     <div class="content">
@@ -731,17 +776,56 @@
                             <div class="chat-peer-title">💬 ТВОИ ЧАТЫ</div>
                             <button type="button" class="small-back-btn" onclick="renderVizitka(profileData)">⬅️ Профиль</button>
                         </div>
-                        <div class="extra-block">
-                            ${listHTML}
-                        </div>
+                        <div id="chats-list-box" class="extra-block"></div>
                     </div>
                 </div>
 
                 <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
             `;
+
+            paintChatsList();
+            syncThreadsFromServer();
+        }
+
+        function paintMessagesBox(peerId) {
+            const store = loadChatsStore();
+            const thread = store[String(peerId)];
+            if (!thread) return;
+
+            const box = document.getElementById('messages-box');
+            if (!box) return;
+
+            const shouldScroll = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
+            box.innerHTML = thread.messages && thread.messages.length
+                ? thread.messages.map(m => `<div class="msg-bubble ${m.from === 'me' ? 'msg-me' : 'msg-them'}">${m.text}</div>`).join('')
+                : `<div class="empty-text">Напиши первое сообщение. Хочешь — скинь свой @username сама.</div>`;
+
+            if (shouldScroll || (thread.messages && thread.messages.length <= 1)) {
+                box.scrollTop = box.scrollHeight;
+            }
+        }
+
+        function fetchMessagesFromServer(peerId) {
+            const owner = getOwnerId();
+            fetch(`/api/chat/messages?uid=${encodeURIComponent(owner)}&peer_id=${encodeURIComponent(peerId)}`)
+                .then(res => res.ok ? res.json() : null)
+                .then(data => {
+                    if (!data || !Array.isArray(data.messages)) return;
+                    const store = loadChatsStore();
+                    const key = String(peerId);
+                    if (!store[key]) return;
+                    store[key].messages = data.messages;
+                    if (data.messages.length > 0) {
+                        store[key].lastMessage = data.messages[data.messages.length - 1].text;
+                    }
+                    saveChatsStore(store);
+                    paintMessagesBox(key);
+                })
+                .catch(() => {});
         }
 
         function openChatRoom(peerId) {
+            stopChatPolling();
             const store = loadChatsStore();
             const thread = store[String(peerId)];
             if (!thread) {
@@ -749,10 +833,6 @@
                 return;
             }
             activePeer = thread;
-
-            const msgsHTML = thread.messages && thread.messages.length
-                ? thread.messages.map(m => `<div class="msg-bubble ${m.from === 'me' ? 'msg-me' : 'msg-them'}">${m.text}</div>`).join('')
-                : `<div class="empty-text">Напиши первое сообщение. Хочешь — скинь свой @username сама.</div>`;
 
             document.getElementById('app').innerHTML = `
                 <div class="card">
@@ -762,9 +842,7 @@
                             <button type="button" class="small-back-btn" onclick="renderChatsList()">⬅️ Чаты</button>
                         </div>
 
-                        <div id="messages-box" class="messages-box">
-                            ${msgsHTML}
-                        </div>
+                        <div id="messages-box" class="messages-box"></div>
 
                         <div class="chat-input-row">
                             <input id="chat-input" type="text" class="chat-input" placeholder="Написать сообщение..." onkeydown="if(event.key==='Enter') sendChatMessage()">
@@ -776,8 +854,9 @@
                 <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
             `;
 
-            const box = document.getElementById('messages-box');
-            if (box) box.scrollTop = box.scrollHeight;
+            paintMessagesBox(peerId);
+            fetchMessagesFromServer(peerId);
+            chatPollTimer = setInterval(() => fetchMessagesFromServer(peerId), 3000);
         }
 
         function sendChatMessage() {
@@ -787,8 +866,8 @@
             const text = input.value.trim();
             if (!text) return;
 
-            const store = loadChatsStore();
             const key = String(activePeer.peerId);
+            const store = loadChatsStore();
             if (!store[key]) {
                 store[key] = activePeer;
             }
@@ -798,12 +877,29 @@
                 text: text,
                 ts: Date.now()
             });
+            store[key].lastMessage = text;
             saveChatsStore(store);
             input.value = '';
-            openChatRoom(key);
+            paintMessagesBox(key);
+
+            fetch('/api/chat/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    sender_id: getOwnerId(),
+                    peer_id: key,
+                    text: text,
+                    sender_name: profileData?.name || '',
+                    peer_name: store[key].name || '',
+                    peer_photo: store[key].photo || ''
+                })
+            })
+            .then(() => fetchMessagesFromServer(key))
+            .catch(() => {});
         }
 
         function renderReputation(data) {
+            stopChatPolling();
             const flags = data.flags || [];
             const vibes = data.vibes || [];
 
@@ -854,6 +950,7 @@
         }
 
         function renderMatchesList() {
+            stopChatPolling();
             let listHTML = `<div class="empty-text">Взаимных симпатий пока нет.</div>`;
             if (matchesList.length > 0) {
                 listHTML = matchesList.map(m => `
@@ -883,6 +980,7 @@
         }
 
         function openMatchProfile(targetUid) {
+            stopChatPolling();
             document.getElementById('bottom-nav').style.display = 'none';
             document.getElementById('app').innerHTML = `<div class="loading">Загрузка личного дела...</div>`;
             fetch(`/api/profile/${targetUid}?viewer_id=${viewerId}`)
