@@ -4,99 +4,137 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Личное дело</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Marck+Script&display=swap" rel="stylesheet">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         body {
-            background-color: #1c1c1e;
-            color: #ffffff;
+            background:
+                radial-gradient(circle at 12% 10%, rgba(168, 85, 247, 0.22), transparent 42%),
+                radial-gradient(circle at 88% 22%, rgba(236, 72, 153, 0.18), transparent 45%),
+                radial-gradient(circle at 50% 88%, rgba(163, 230, 53, 0.14), transparent 50%),
+                #120e1a;
+            color: #f8fafc;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             margin: 0;
-            padding: 20px 20px 96px 20px;
+            padding: 20px 20px 102px 20px;
             display: flex;
             flex-direction: column;
             align-items: center;
             box-sizing: border-box;
+            min-height: 100vh;
         }
         .card {
-            background-color: #2c2c2e;
-            border-radius: 20px;
+            background: linear-gradient(160deg, rgba(35, 23, 56, 0.94), rgba(20, 16, 31, 0.96));
+            border: 1px solid rgba(192, 132, 252, 0.35);
+            border-radius: 26px 18px 28px 16px;
             width: 100%;
             max-width: 400px;
             overflow: hidden;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            margin-bottom: 20px;
+            box-shadow:
+                0 14px 36px rgba(0, 0, 0, 0.65),
+                0 0 22px rgba(168, 85, 247, 0.16);
+            margin-bottom: 18px;
         }
         .photo {
             width: 100%;
             height: 350px;
             object-fit: cover;
-            background-color: #3a3a3c;
+            background-color: #261b38;
+            border-bottom: 1px solid rgba(236, 72, 153, 0.35);
         }
         .content {
             padding: 20px;
         }
         h1 {
+            font-family: 'Marck Script', cursive;
             text-align: center;
-            font-size: 22px;
+            font-size: 32px;
+            font-weight: 400;
             margin-top: 0;
-            margin-bottom: 20px;
-            letter-spacing: 2px;
-            color: #e5e5ea;
-        }
-        .section-title {
-            font-size: 18px;
-            font-weight: bold;
-            margin-top: 0;
-            margin-bottom: 14px;
-            color: #e5e5ea;
+            margin-bottom: 18px;
+            letter-spacing: 1px;
+            color: #f0abfc;
+            text-shadow:
+                2px 2px 0 rgba(236, 72, 153, 0.45),
+                -2px -1px 0 rgba(163, 230, 53, 0.3);
+            transform: rotate(-1.5deg);
         }
         .info-row {
             display: flex;
             margin-bottom: 12px;
             font-size: 16px;
-            border-bottom: 1px solid #3a3a3c;
+            border-bottom: 1px dashed rgba(192, 132, 252, 0.25);
             padding-bottom: 8px;
         }
         .info-label {
-            color: #8e8e93;
+            color: #c084fc;
             width: 100px;
             flex-shrink: 0;
         }
         .info-value {
             font-weight: 500;
+            color: #f8fafc;
         }
         .bio {
-            margin-top: 20px;
+            font-family: 'Marck Script', cursive;
+            font-size: 21px;
+            margin-top: 18px;
             margin-bottom: 20px;
-            font-style: italic;
-            color: #c7c7cc;
-            line-height: 1.5;
+            color: #bef264;
+            line-height: 1.35;
+            transform: rotate(0.8deg);
         }
         .extra-block {
             margin-top: 15px;
             margin-bottom: 15px;
-            padding: 12px;
-            background-color: #3a3a3c;
-            border-radius: 12px;
+            padding: 13px;
+            background: rgba(43, 28, 68, 0.72);
+            border: 1px solid rgba(192, 132, 252, 0.28);
+            border-radius: 18px 11px 19px 12px;
             font-size: 15px;
             line-height: 1.6;
         }
+        .flag-box {
+            background: rgba(58, 18, 36, 0.68);
+            border: 1px solid rgba(251, 113, 133, 0.42);
+            border-radius: 12px 20px 11px 18px;
+        }
+        .vibe-box {
+            background: rgba(24, 46, 44, 0.68);
+            border: 1px solid rgba(163, 230, 53, 0.38);
+            border-radius: 20px 12px 18px 11px;
+        }
         .extra-title {
-            color: #e5e5ea;
+            color: #f5d0fe;
             font-weight: bold;
-            margin-bottom: 4px;
+            margin-bottom: 6px;
             display: block;
         }
+        .flag-box .extra-title {
+            color: #fda4af;
+        }
+        .vibe-box .extra-title {
+            color: #bef264;
+        }
         .extra-list {
-            color: #c7c7cc;
+            color: #e2e8f0;
         }
         .rep-item {
             padding: 12px;
-            background-color: #3a3a3c;
-            border-radius: 12px;
+            border-radius: 14px 9px 15px 10px;
             margin-bottom: 10px;
             font-size: 14px;
             line-height: 1.5;
+        }
+        .flag-item {
+            background: rgba(28, 12, 24, 0.78);
+            border: 1px solid rgba(244, 63, 94, 0.35);
+        }
+        .vibe-item {
+            background: rgba(17, 30, 36, 0.78);
+            border: 1px solid rgba(56, 189, 248, 0.32);
         }
         .rep-item:last-child {
             margin-bottom: 0;
@@ -110,18 +148,26 @@
             margin-bottom: 4px;
         }
         .rep-caption {
-            color: #c7c7cc;
-            font-style: italic;
+            font-family: 'Marck Script', cursive;
+            font-size: 19px;
+            color: #f9a8d4;
+            line-height: 1.25;
         }
         .match-card {
             display: flex;
             align-items: center;
             gap: 12px;
-            background-color: #3a3a3c;
-            border-radius: 14px;
+            background: rgba(46, 26, 74, 0.8);
+            border: 1px solid rgba(236, 72, 153, 0.32);
+            border-radius: 18px 11px 16px 12px;
             padding: 10px;
             margin-bottom: 12px;
             cursor: pointer;
+            transition: transform 0.15s ease, border-color 0.15s ease;
+        }
+        .match-card:active {
+            transform: scale(0.98);
+            border-color: #bef264;
         }
         .match-card:last-child {
             margin-bottom: 0;
@@ -129,9 +175,10 @@
         .match-avatar {
             width: 60px;
             height: 60px;
-            border-radius: 12px;
+            border-radius: 15px 9px 16px 10px;
             object-fit: cover;
-            background-color: #2c2c2e;
+            background-color: #1b1229;
+            border: 1px solid rgba(163, 230, 53, 0.45);
             flex-shrink: 0;
         }
         .match-meta {
@@ -141,57 +188,64 @@
         .match-name {
             font-weight: bold;
             font-size: 16px;
-            color: #ffffff;
+            color: #fdf4ff;
         }
         .match-sub {
             font-size: 13px;
-            color: #c7c7cc;
+            color: #d8b4fe;
             margin-top: 2px;
         }
         .fake-tag {
             display: inline-block;
             font-size: 11px;
-            background-color: #2c2c2e;
-            color: #8e8e93;
+            background-color: rgba(15, 10, 24, 0.85);
+            border: 1px solid rgba(192, 132, 252, 0.35);
+            color: #bef264;
             padding: 2px 6px;
-            border-radius: 6px;
+            border-radius: 8px;
             margin-left: 6px;
         }
         .empty-text {
-            color: #8e8e93;
-            font-size: 14px;
-            line-height: 1.5;
+            font-family: 'Marck Script', cursive;
+            color: #d8b4fe;
+            font-size: 19px;
+            line-height: 1.35;
         }
         .mood-badge {
             display: inline-block;
-            padding: 6px 12px;
-            border-radius: 20px;
+            padding: 6px 14px;
+            border-radius: 22px 10px 20px 12px;
             font-size: 14px;
             font-weight: bold;
-            margin-top: 10px;
-            margin-bottom: 15px;
-            background-color: #3a3a3c;
-            color: #34c759;
+            margin-top: 8px;
+            margin-bottom: 16px;
+            background: rgba(163, 230, 53, 0.14);
+            border: 1px solid rgba(163, 230, 53, 0.55);
+            color: #bef264;
+            transform: rotate(-1deg);
         }
         .progress-container {
             margin-top: 20px;
         }
         .progress-bar {
             height: 10px;
-            background-color: #3a3a3c;
-            border-radius: 5px;
+            background-color: #241738;
+            border-radius: 6px;
             overflow: hidden;
             margin-top: 10px;
+            border: 1px solid rgba(192, 132, 252, 0.25);
         }
         .progress-fill {
             height: 100%;
-            background-color: #34c759;
+            background: linear-gradient(90deg, #a855f7, #ec4899, #a3e635);
             width: 0%;
             transition: width 0.5s ease;
         }
         .loading {
+            font-family: 'Marck Script', cursive;
             text-align: center;
-            font-size: 18px;
+            font-size: 24px;
+            color: #f0abfc;
             margin-top: 50px;
         }
         .close-btn {
@@ -199,26 +253,27 @@
             width: 100%;
             max-width: 400px;
             padding: 15px;
-            background-color: #3a3a3c;
+            background: linear-gradient(135deg, rgba(62, 31, 99, 0.9), rgba(88, 28, 72, 0.9));
+            border: 1px solid rgba(244, 114, 182, 0.45);
             color: #ffffff;
             text-align: center;
-            border-radius: 15px;
+            border-radius: 18px 12px 19px 11px;
             font-weight: bold;
             font-size: 16px;
             text-decoration: none;
             cursor: pointer;
-            border: none;
         }
         .close-btn:active {
-            background-color: #2c2c2e;
+            transform: scale(0.98);
         }
         .bottom-nav {
             position: fixed;
             bottom: 0;
             left: 0;
             right: 0;
-            background-color: #242426;
-            border-top: 1px solid #3a3a3c;
+            background: rgba(21, 13, 34, 0.95);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid rgba(192, 132, 252, 0.35);
             display: flex;
             justify-content: space-around;
             padding: 8px 10px 12px 10px;
@@ -228,17 +283,18 @@
             flex: 1;
             max-width: 140px;
             background: transparent;
-            border: none;
-            color: #8e8e93;
+            border: 1px solid transparent;
+            color: #a78bfa;
             font-size: 13px;
             font-weight: 600;
             padding: 8px 6px;
-            border-radius: 12px;
+            border-radius: 14px 9px 15px 10px;
             cursor: pointer;
         }
         .nav-btn.active {
-            background-color: #3a3a3c;
-            color: #ffffff;
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.28), rgba(236, 72, 153, 0.28));
+            border-color: rgba(190, 242, 100, 0.55);
+            color: #bef264;
         }
     </style>
 </head>
@@ -296,7 +352,7 @@
             if (data.flags && data.flags.length > 0) {
                 let flagsStr = data.flags.map(f => `${f.emoji} ${f.title} (${f.count})`).join(', ');
                 flagsHTML = `
-                    <div class="extra-block">
+                    <div class="extra-block flag-box">
                         <span class="extra-title">⚫ Метки:</span>
                         <span class="extra-list">${flagsStr}</span>
                     </div>
@@ -307,7 +363,7 @@
             if (data.vibes && data.vibes.length > 0) {
                 let vibesStr = data.vibes.map(v => `${v.emoji} ${v.title} (${v.count})`).join(', ');
                 vibesHTML = `
-                    <div class="extra-block">
+                    <div class="extra-block vibe-box">
                         <span class="extra-title">🎁 Вайбы:</span>
                         <span class="extra-list">${vibesStr}</span>
                     </div>
@@ -324,7 +380,7 @@
 
             document.getElementById('app').innerHTML = `
                 <div class="card">
-                    ${data.photo ? `<img src="${data.photo}" class="photo">` : `<div class="photo" style="display:flex;align-items:center;justify-content:center;color:#8e8e93;">Нет фото</div>`}
+                    ${data.photo ? `<img src="${data.photo}" class="photo">` : `<div class="photo" style="display:flex;align-items:center;justify-content:center;color:#c084fc;">Нет фото</div>`}
                     <div class="content">
                         <h1>🖤 ЛИЧНОЕ ДЕЛО</h1>
 
@@ -348,7 +404,7 @@
 
                         <div class="progress-container">
                             <div style="display:flex; justify-content:space-between;">
-                                <span style="color:#8e8e93;">⚡ Уровень заполнения</span>
+                                <span style="color:#d8b4fe;">⚡ Уровень заполнения</span>
                                 <span>${filled}/5</span>
                             </div>
                             <div class="progress-bar"><div class="progress-fill" style="width: ${percent}%;"></div></div>
@@ -367,7 +423,7 @@
             let flagsBlock = `<div class="empty-text">Пока никто не повесил ни одной метки.</div>`;
             if (flags.length > 0) {
                 flagsBlock = flags.map(f => `
-                    <div class="rep-item">
+                    <div class="rep-item flag-item">
                         <div class="rep-head">
                             <span>${f.emoji} ${f.title}</span>
                             <span>×${f.count}</span>
@@ -380,7 +436,7 @@
             let vibesBlock = `<div class="empty-text">Вайбов пока не прилетало.</div>`;
             if (vibes.length > 0) {
                 vibesBlock = vibes.map(v => `
-                    <div class="rep-item">
+                    <div class="rep-item vibe-item">
                         <div class="rep-head">
                             <span>${v.emoji} ${v.title}</span>
                             <span>×${v.count}</span>
@@ -394,12 +450,12 @@
                     <div class="content">
                         <h1>🎭 ВАЙБЫ И МЕТКИ</h1>
 
-                        <div class="extra-block">
+                        <div class="extra-block flag-box">
                             <span class="extra-title">⚫ Повешенные метки</span>
                             ${flagsBlock}
                         </div>
 
-                        <div class="extra-block">
+                        <div class="extra-block vibe-box">
                             <span class="extra-title">🎁 Полученные вайбы</span>
                             ${vibesBlock}
                         </div>
@@ -514,4 +570,4 @@
         }
     </script>
 </body>
-    </html>
+</html>
