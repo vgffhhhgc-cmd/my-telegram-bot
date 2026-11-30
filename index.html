@@ -136,17 +136,21 @@
 </head>
 <body>
 
+
     <div id="app" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
         <div class="loading">Загрузка личного дела...</div>
     </div>
+
 
     <script>
         Telegram.WebApp.ready();
         Telegram.WebApp.expand();
 
+
         const urlParams = new URLSearchParams(window.location.search);
         const uid = urlParams.get('uid');
         const viewerId = Telegram.WebApp.initDataUnsafe?.user?.id || 0;
+
 
         const MOODS = {
             "free": "Свободен(на)",
@@ -154,6 +158,7 @@
             "chat": "Хочу общаться",
             "friendship": "Только дружба"
         };
+
 
         if (!uid) {
             document.getElementById('app').innerHTML = '<div class="loading">Ошибка: ID не найден.</div>';
@@ -166,6 +171,7 @@
                         return;
                     }
 
+
                     let filled = 0;
                     if(data.name) filled++;
                     if(data.age) filled++;
@@ -173,6 +179,7 @@
                     if(data.photo) filled++;
                     if(data.bio) filled++;
                     let percent = (filled / 5) * 100;
+
 
                     let flagsHTML = '';
                     if (data.flags && data.flags.length > 0) {
@@ -185,6 +192,7 @@
                         `;
                     }
 
+
                     let vibesHTML = '';
                     if (data.vibes && data.vibes.length > 0) {
                         let vibesStr = data.vibes.map(v => `${v.emoji} ${v.title} (${v.count})`).join(', ');
@@ -196,10 +204,16 @@
                         `;
                     }
 
+
                     let moodHTML = '';
                     if (data.mood && MOODS[data.mood]) {
                         moodHTML = `<div class="mood-badge">💭 ${MOODS[data.mood]}</div>`;
                     }
+
+
+                    const uniqueViewers = data.unique_viewers ?? 0;
+                    const activityStatus = data.activity_status || 'Недавно';
+
 
                     document.getElementById('app').innerHTML = `
                         <div class="card">
@@ -207,7 +221,9 @@
                             <div class="content">
                                 <h1>🖤 ЛИЧНОЕ ДЕЛО</h1>
 
+
                                 ${moodHTML}
+
 
                                 <div class="info-row"><div class="info-label">Имя</div><div class="info-value">${data.name || '—'}</div></div>
                                 <div class="info-row"><div class="info-label">Возраст</div><div class="info-value">${data.age || '—'}</div></div>
@@ -215,10 +231,19 @@
                                 <div class="info-row"><div class="info-label">Ищет</div><div class="info-value">${data.search === 'male' ? 'Парней' : data.search === 'female' ? 'Девушек' : 'Всех'}</div></div>
                                 <div class="info-row"><div class="info-label">Город</div><div class="info-value">${data.city || '—'}</div></div>
 
+
                                 <div class="bio">${data.bio ? data.bio : 'Пользователь еще ничего о себе не написал.'}</div>
+
+
+                                <div class="extra-block">
+                                    <span class="extra-title">👁 Уникальных глаз: ${uniqueViewers}</span>
+                                    <span class="extra-list">🕒 ${activityStatus}</span>
+                                </div>
+
 
                                 ${flagsHTML}
                                 ${vibesHTML}
+
 
                                 <div class="progress-container">
                                     <div style="display:flex; justify-content:space-between;">
@@ -229,6 +254,7 @@
                                 </div>
                             </div>
                         </div>
+
 
                         <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
                     `;
