@@ -20,6 +20,97 @@ if not TOKEN or not MONGO_URI:
 
 bot = telebot.TeleBot(TOKEN)
 app = Flask(__name__, static_folder='.')
+client = MongoClient(MONGO_URI)
+db = client.get_default_database()
+chat_messages_col = db["chat_messages"]
+
+
+def _chat_pair_key(uid1, uid2):
+    a, b = sorted([str(uid1), str(uid2)])
+    return f"{a}:{b}"
+
+
+@app.get("/api/chat/messages")
+def api_get_chat_messages():
+    uid = str(request.args.get("uid", "")).strip()
+    peer_id = str(request.args.get("peer_id", "")).strip()
+    if not uid or not peer_id:
+        return jsonify({"error": "uid and peer_id required"}), 400
+
+    pair_key = _chat_pair_key(uid, peer_id)
+    docs = list(chat_messages_col.find({"pair_key": pair_key}).sort("ts", 1))
+    formatted = [
+        {
+            "from": "me" if str(d.get("sender_id")) == uid else "them",
+            "text": d.get("text", ""),
+            "ts": d.get("ts", 0),
+        }
+        for d in docs
+    ]
+    return jsonify({"messages": formatted})
+
+
+@app.post("/api/chat/send")
+def api_send_chat_message():
+    data = request.get_json(silent=True) or {}
+    sender_id = str(data.get("sender_id", "")).strip()
+    peer_id = str(data.get("peer_id", "")).strip()
+    text = str(data.get("text", "")).strip()
+    sender_name = str(data.get("sender_name", "")).strip()
+    peer_name = str(data.get("peer_name", "")).strip()
+    peer_photo = str(data.get("peer_photo", "")).strip()
+
+    if not sender_id or not peer_id or not text:
+        return jsonify({"error": "sender_id, peer_id and text required"}), 400
+
+    ts_now = int(datetime.now(timezone.utc).timestamp() * 1000)
+    chat_messages_col.insert_one({
+        "pair_key": _chat_pair_key(sender_id, peer_id),
+        "sender_id": sender_id,
+        "peer_id": peer_id,
+        "text": text,
+        "sender_name": sender_name,
+        "peer_name": peer_name,
+        "peer_photo": peer_photo,
+        "ts": ts_now,
+    })
+    return jsonify({"ok": True})
+
+
+@app.get("/api/chat/threads/<uid>")
+def api_get_chat_threads(uid):
+    uid_str = str(uid).strip()
+    docs = list(
+        chat_messages_col.find({"$or": [{"sender_id": uid_str}, {"peer_id": uid_str}]}).sort("ts", 1)
+    )
+    threads_map = {}
+    for d in docs:
+        s_id = str(d.get("sender_id", ""))
+        p_id = str(d.get("peer_id", ""))
+        other_id = p_id if s_id == uid_str else s_id
+        if not other_id:
+            continue
+
+        existing = threads_map.get(other_id, {
+            "peerId": other_id,
+            "name": f"Собеседник #{other_id}",
+            "photo": "",
+            "lastMessage": "",
+        })
+
+        if s_id == uid_str:
+            if d.get("peer_name"):
+                existing["name"] = d["peer_name"]
+            if d.get("peer_photo"):
+                existing["photo"] = d["peer_photo"]
+        else:
+            if d.get("sender_name"):
+                existing["name"] = d["sender_name"]
+
+        existing["lastMessage"] = d.get("text", "")
+        threads_map[other_id] = existing
+
+    return jsonify({"threads": list(threads_map.values())})
 
 
 # ================= БАЗА ДАННЫХ =================
