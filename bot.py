@@ -58,8 +58,6 @@ CHARACTERS = {
     "romantic": "Романтичный", "advent": "Авантюрный", "intel": "Интеллектуальный", "spont": "Спонтанный",
     "serious": "Серьёзный", "easy": "Лёгкий на подъём"
 }
-
-# ТВОИ НОВЫЕ НАСТРОЕНИЯ (Добавлены для интеграции)
 MOODS = {
     "free": "Свободен(на)",
     "not_searching": "Не ищу",
@@ -151,7 +149,7 @@ def api_get_profile(uid):
         "name": data.get("name"), "age": data.get("age"), "gender": data.get("gender"),
         "search": data.get("search"), "city": data.get("city"), "bio": data.get("bio"),
         "photo": photo_url, "flags": top_flags, "vibes": top_vibes,
-        "mood": data.get("mood") # ПЕРЕДАЕМ НАСТРОЕНИЕ В ПРИЛОЖЕНИЕ
+        "mood": data.get("mood")
     })
 
 @app.route('/api/matches/<int:uid>')
@@ -266,7 +264,7 @@ def add_fake(message):
         if f["profile"]["gender"] == "female" or f["profile"]["search"] == "all":
             users_col.update_one({"_id": f["_id"]}, {"$addToSet": {"liked": message.from_user.id}})
     
-    bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты (с настроением)! История очищена. Пиши /search и проверяй.")
+    bot.reply_to(message, "🤖 Добавлено 4 фейковые анкеты! История очищена. Пиши /search и проверяй.")
 
 # ================= /profile =================
 @bot.message_handler(commands=["profile"])
@@ -383,8 +381,12 @@ def anketa_step(message):
     elif step == "age":
         if not message.text.isdigit(): return bot.reply_to(message, "Цифрой!")
         data["age"] = int(message.text)
-        state["step"] = "city"
-        bot.reply_to(message, "📍 Где обитаешь?")
+        state["step"] = "gender"
+        kb = types.InlineKeyboardMarkup().add(
+            types.InlineKeyboardButton("Парень", callback_data="anketa_gender_male"),
+            types.InlineKeyboardButton("Девушка", callback_data="anketa_gender_female")
+        )
+        bot.reply_to(message, "Так, а ты у нас кто по паспорту? Не заставляй гадать.", reply_markup=kb)
     elif step == "city":
         data["city"] = message.text
         state["step"] = "photo"
@@ -396,7 +398,7 @@ def anketa_step(message):
         bot.reply_to(message, "📝 Расскажи пару слов о себе. Только не пиши автобиографию.")
     elif step == "bio":
         data["bio"] = message.text
-        state["step"] = "mood" # НОВЫЙ ШАГ
+        state["step"] = "mood"
         kb = types.InlineKeyboardMarkup(row_width=2)
         for k, v in MOODS.items():
             kb.add(types.InlineKeyboardButton(v, callback_data=f"mood_{k}"))
@@ -431,10 +433,8 @@ def anketa_callbacks(call):
 
     elif cd.startswith("anketa_search_"):
         data["search"] = cd.split("_")[-1]
-        state["step"] = "purpose"
-        kb = types.InlineKeyboardMarkup(row_width=1)
-        for k, v in PURPOSES.items(): kb.add(types.InlineKeyboardButton(v, callback_data=f"purpose_{k}"))
-        bot.edit_message_text("🎯 Цель знакомства?", call.message.chat.id, call.message.message_id, reply_markup=kb)
+        state["step"] = "city"
+        bot.edit_message_text("📍 Где обитаешь? (Напиши город в чат)", call.message.chat.id, call.message.message_id)
 
     elif cd.startswith("purpose_"):
         data["purpose"] = cd.split("_")[1]
@@ -824,13 +824,28 @@ def like_pass(call):
 
     if action == "pass":
         users_col.update_one({"_id": uid}, {"$addToSet": {"seen": target_id}})
+        
     elif action == "like":
         users_col.update_one({"_id": uid}, {"$addToSet": {"seen": target_id, "liked": target_id}})
         target = get_user(target_id)
+        
+        # ЕСЛИ ЭТО ВЗАИМНО
         if target and uid in target.get("liked", []):
             bot.send_message(call.message.chat.id, f"🔥 БУМ! У вас взаимная симпатия с {target['profile']['name']}!\nПроверь /matches")
             try:
                 bot.send_message(target_id, f"🔥 У тебя взаимная симпатия с {get_profile(uid)['name']}!\nПроверь /matches")
+            except: pass
+            
+        # ЕСЛИ НЕ ВЗАИМНО
+        else:
+            try:
+                bot.send_message(
+                    target_id, 
+                    "👀 <b>Кто-то лайкнул твою анкету!</b>\n\n"
+                    "Но мы не скажем кто это, пока ты не лайкнешь в ответ 😏\n"
+                    "Жми /search и ищи.", 
+                    parse_mode="HTML"
+                )
             except: pass
 
     if uid in pending_search and "queue" in pending_search[uid]:
