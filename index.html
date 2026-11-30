@@ -39,15 +39,72 @@
                 0 0 22px rgba(168, 85, 247, 0.16);
             margin-bottom: 18px;
         }
+        .psycho-photo-wrap {
+            position: relative;
+            width: calc(100% - 20px);
+            height: 350px;
+            margin: 12px auto 6px auto;
+            border-radius: 34px 12px 29px 15px / 16px 32px 14px 28px;
+            padding: 6px;
+            background: conic-gradient(
+                from 25deg,
+                #a855f7,
+                #ec4899,
+                #a3e635,
+                #f43f5e,
+                #38bdf8,
+                #a855f7
+            );
+            box-shadow:
+                -4px -3px 0 1px rgba(163, 230, 53, 0.7),
+                5px 4px 0 1px rgba(236, 72, 153, 0.75),
+                0 0 26px rgba(168, 85, 247, 0.65),
+                inset 0 0 14px rgba(0, 0, 0, 0.9);
+            transform: rotate(-0.8deg);
+        }
+        .psycho-photo-wrap::before {
+            content: "";
+            position: absolute;
+            inset: -4px;
+            border: 2px dashed #bef264;
+            border-radius: 14px 36px 12px 32px / 30px 14px 34px 12px;
+            transform: rotate(1.7deg);
+            pointer-events: none;
+            filter: drop-shadow(0 0 6px rgba(190, 242, 100, 0.85));
+            z-index: 3;
+        }
+        .psycho-photo-wrap::after {
+            content: "";
+            position: absolute;
+            inset: 2px;
+            border: 2px solid #f43f5e;
+            border-radius: 28px 9px 24px 11px;
+            transform: rotate(-1.9deg);
+            pointer-events: none;
+            filter: drop-shadow(0 0 7px rgba(244, 63, 94, 0.9));
+            z-index: 3;
+        }
         .photo {
             width: 100%;
-            height: 350px;
+            height: 100%;
             object-fit: cover;
+            display: block;
             background-color: #261b38;
-            border-bottom: 1px solid rgba(236, 72, 153, 0.35);
+            border-radius: 28px 10px 24px 12px / 13px 26px 11px 23px;
+            position: relative;
+            z-index: 1;
+        }
+        .psycho-scribbles {
+            position: absolute;
+            inset: -8px;
+            width: calc(100% + 16px);
+            height: calc(100% + 16px);
+            pointer-events: none;
+            z-index: 4;
+            overflow: visible;
         }
         .content {
-            padding: 20px;
+            padding: 18px 20px 20px 20px;
         }
         h1 {
             text-align: center;
@@ -326,6 +383,46 @@
             "friendship": "Только дружба"
         };
 
+        const PSYCHO_FRAME_SVG = `
+            <svg class="psycho-scribbles" viewBox="0 0 400 360" preserveAspectRatio="none">
+                <defs>
+                    <filter id="psychoGlow" x="-20%" y="-20%" width="140%" height="140%">
+                        <feGaussianBlur stdDeviation="2.2" result="blur"/>
+                        <feMerge>
+                            <feMergeNode in="blur"/>
+                            <feMergeNode in="SourceGraphic"/>
+                        </feMerge>
+                    </filter>
+                </defs>
+                <!-- Рваный внешний хаос-контур -->
+                <path d="M12,18 L48,4 L92,16 L145,2 L205,15 L268,3 L325,17 L384,7 L394,55 L381,110 L396,172 L382,235 L395,295 L383,348 L330,356 L272,343 L210,357 L148,344 L85,356 L22,345 L6,292 L18,228 L5,165 L17,102 L4,45 Z"
+                      fill="none" stroke="#ec4899" stroke-width="2.6" stroke-linejoin="round" filter="url(#psychoGlow)" opacity="0.95"/>
+                <path d="M18,9 L76,21 L130,6 L188,19 L250,5 L312,20 L375,11 L391,72 L378,136 L392,198 L377,264 L390,334 L340,350 L282,338 L220,352 L156,339 L96,351 L30,339 L10,278 L21,210 L8,142 L20,76 Z"
+                      fill="none" stroke="#a3e635" stroke-width="2" stroke-dasharray="14 6 4 7" filter="url(#psychoGlow)" opacity="0.9"/>
+                <path d="M8,28 L64,12 L118,24 L176,10 L236,22 L296,9 L362,23 L388,88 L374,154 L389,220 L375,286 L386,342 L318,347 L254,355 L190,341 L126,354 L62,341 L14,349 L15,256 L4,188 L16,120 Z"
+                      fill="none" stroke="#c084fc" stroke-width="2.2" opacity="0.88"/>
+
+                <!-- Безумные черкаши и спирали по углам -->
+                <path d="M6,34 C22,4 44,44 18,52 C2,57 12,12 52,14 C72,15 36,36 28,24"
+                      fill="none" stroke="#f43f5e" stroke-width="2.4" stroke-linecap="round" filter="url(#psychoGlow)"/>
+                <path d="M352,10 C384,6 396,38 368,46 C350,51 364,16 390,28 C398,32 372,62 384,74"
+                      fill="none" stroke="#38bdf8" stroke-width="2.3" stroke-linecap="round" filter="url(#psychoGlow)"/>
+                <path d="M10,312 C34,296 42,338 16,346 C2,350 24,318 48,334 C62,344 32,358 22,348"
+                      fill="none" stroke="#bef264" stroke-width="2.4" stroke-linecap="round" filter="url(#psychoGlow)"/>
+                <path d="M348,346 C378,354 396,320 370,310 C354,304 366,342 392,332"
+                      fill="none" stroke="#f0abfc" stroke-width="2.5" stroke-linecap="round" filter="url(#psychoGlow)"/>
+
+                <!-- Психо-глаз и зигзаги по краям -->
+                <path d="M168,11 Q198,-2 228,11 Q198,24 168,11 Z" fill="#120e1a" stroke="#bef264" stroke-width="2"/>
+                <circle cx="198" cy="11" r="4.5" fill="#f43f5e"/>
+                <circle cx="199.5" cy="9.5" r="1.5" fill="#ffffff"/>
+
+                <polyline points="4,115 19,124 3,134 21,144 4,154 18,163" fill="none" stroke="#f43f5e" stroke-width="2.1"/>
+                <polyline points="396,195 380,205 397,215 381,225 396,235 382,245" fill="none" stroke="#a3e635" stroke-width="2.1"/>
+                <path d="M150,350 L162,337 L173,353 L186,338 L198,354 L211,339 L223,353" fill="none" stroke="#ec4899" stroke-width="2.2"/>
+            </svg>
+        `;
+
         function setActiveNav(tabName) {
             ['vizitka', 'matches', 'reputation'].forEach(name => {
                 const btn = document.getElementById(`nav-${name}`);
@@ -376,7 +473,10 @@
 
             document.getElementById('app').innerHTML = `
                 <div class="card">
-                    ${data.photo ? `<img src="${data.photo}" class="photo">` : `<div class="photo" style="display:flex;align-items:center;justify-content:center;color:#c084fc;font-size:22px;">Нет фото</div>`}
+                    <div class="psycho-photo-wrap">
+                        ${data.photo ? `<img src="${data.photo}" class="photo">` : `<div class="photo" style="display:flex;align-items:center;justify-content:center;color:#c084fc;font-size:22px;">Нет фото</div>`}
+                        ${PSYCHO_FRAME_SVG}
+                    </div>
                     <div class="content">
                         <h1>🖤 ЛИЧНОЕ ДЕЛО</h1>
 
@@ -518,52 +618,4 @@
         }
 
         function switchTab(tabName) {
-            if (!profileData) return;
-            setActiveNav(tabName);
-
-            if (tabName === 'vizitka') {
-                renderVizitka(profileData);
-            } else if (tabName === 'reputation') {
-                renderReputation(profileData);
-            } else if (tabName === 'matches') {
-                if (matchesLoaded) {
-                    renderMatchesList();
-                } else {
-                    document.getElementById('app').innerHTML = `<div class="loading">Загрузка мэтчей...</div>`;
-                    fetch(`/api/matches/${uid}`)
-                        .then(res => res.json())
-                        .then(resData => {
-                            matchesList = resData.matches || [];
-                            matchesLoaded = true;
-                            renderMatchesList();
-                        })
-                        .catch(() => {
-                            document.getElementById('app').innerHTML = `<div class="loading">Ошибка при загрузке мэтчей.</div>`;
-                        });
-                }
-            }
-        }
-
-        if (!uid) {
-            document.getElementById('app').innerHTML = '<div class="loading">Ошибка: ID не найден.</div>';
-        } else {
-            fetch(`/api/profile/${uid}?viewer_id=${viewerId}`)
-                .then(response => response.json())
-                .then(data => {
-                    if (data.error) {
-                        document.getElementById('app').innerHTML = `<div class="loading">${data.error}</div>`;
-                        return;
-                    }
-                    profileData = data;
-                    if (isOwnProfile) {
-                        document.getElementById('bottom-nav').style.display = 'flex';
-                    }
-                    renderVizitka(data);
-                })
-                .catch(err => {
-                    document.getElementById('app').innerHTML = '<div class="loading">Ошибка при загрузке данных.</div>';
-                });
-        }
-    </script>
-</body>
-</html>
+            
