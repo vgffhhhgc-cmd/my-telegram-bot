@@ -347,6 +347,155 @@ def api_get_matches(uid):
     return jsonify({"matches": matches})
 
 
+@app.route('/api/feed/<int:uid>')
+def api_get_feed(uid):
+    touch_activity(uid)
+    user = get_user(uid)
+    if not user or not user.get("profile"):
+        return jsonify({"error": "Сначала заполни анкету через /anketa"}), 404
+
+    prof = user["profile"]
+    settings = user.get("search_settings", {})
+    seen = set(user.get("seen", []))
+    liked = set(user.get("liked", []))
+    excluded_ids = list(seen.union(liked).union({uid}))
+
+    query = {
+        "_id": {"$nin": excluded_ids},
+        "status": "adult",
+        "profile.name": {"$exists": True}
+    }
+
+    if settings.get("city"):
+        query["profile.city"] = settings["city"]
+
+    sg = settings.get("search_gender")
+    if sg in ("male", "female"):
+        query["profile.gender"] = sg
+
+    candidates = list(users_col.find(query))
+
+    scored = []
+    for cand in candidates:
+        c_prof = cand.get("profile", {})
+        age = c_prof.get("age")
+        if isinstance(age, int):
+            min_a = settings.get("age_min", 18)
+            max_a = settings.get("age_max", 99)
+            if age < min_a or age > max_a:
+                continue
+
+        score = 0
+        if settings.get("purpose") and c_prof.get("purpose") == settings["purpose"]:
+            score += 5
+        if prof.get("purpose") and c_prof.get("purpose") == prof["purpose"]:
+            score += 2
+
+        c_int = set(c_prof.get("interests", []))
+        s_int = set(settings.get("interests", []))
+        p_int = set(prof.get("interests", []))
+        score += len(c_int.intersection(s_int)) * 3
+        score += len(c_int.intersection(p_int)) * 2
+
+        c_char = set(c_prof.get("character", []))
+        s_char = set(settings.get("character", []))
+        p_char = set(prof.get("character", []))
+        score += len(c_char.intersection(s_char)) * 3
+        score += len(c_char.intersection(p_char)) * 2
+
+        scored.append((score, cand))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+
+    feed_items = []
+    for _, cand in scored:
+        c_prof = cand.get("profile", {})
+        photo_url = None
+        if c_prof.get("photo"):
+            try:
+                if str(c_prof["photo"]).startswith("http"):
+                    photo_url = c_prof["photo"]
+                else:
+                    file_info = bot.get_file(c_prof["photo"])
+                    photo_url = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
+            except Exception:
+                pass
+
+        feed_items.append({
+            "id": cand["_id"],
+            "name": c_prof.get("name"),
+            "age": c_prof.get("age"),
+            "gender": c_prof.get("gender"),
+            "city": c_prof.get("city"),
+            "bio": c_prof.get("bio"),
+            "photo": photo_url,
+            "mood": c_prof.get("mood"),
+            "purpose": PURPOSES.get(c_prof.get("purpose"), c_prof.get("purpose")) if c_prof.get("purpose") else None,
+            "interests": [INTERESTS.get(i, i) for i in c_prof.get("interests", [])],
+            "character": [CHARACTERS.get(c, c) for c in c_prof.get("character", [])],
+            "activity_status": format_activity_status(cand.get("last_seen")),
+            "unique_viewers": get_unique_viewers_count(cand),
+        })
+
+    return jsonify({"candidates": feed_items})
+
+
+@app.post('/api/feed/action')
+def api_feed_action():
+    data = request.get_json(silent=True) or {}
+    uid = data.get("uid")
+    target_id = data.get("target_id")
+    action = str(data.get("action", "")).strip()
+
+    try:
+        uid = int(uid)
+        target_id = int(target_id)
+    except (TypeError, ValueError):
+        return jsonify({"error": "uid and target_id must be integers"}), 400
+
+    if action not in ("like", "pass"):
+        return jsonify({"error": "action must be 'like' or 'pass'"}), 400
+
+    touch_activity(uid)
+    user = get_user(uid)
+    if not user or not user.get("profile"):
+        return jsonify({"error": "Профиль не найден"}), 404
+
+    if action == "pass":
+        users_col.update_one({"_id": uid}, {"$addToSet": {"seen": target_id}})
+        return jsonify({"ok": True, "matched": False})
+
+    users_col.update_one({"_id": uid}, {"$addToSet": {"seen": target_id, "liked": target_id}})
+    target = get_user(target_id)
+    matched = False
+    target_name = (target.get("profile") or {}).get("name") if target else None
+
+    if target and uid in target.get("liked", []):
+        matched = True
+        my_name = (user.get("profile") or {}).get("name", "Кто-то")
+        try:
+            bot.send_message(uid, f"🔥 БУМ! У вас взаимная симпатия с {target_name or 'кандидатом'}!\nПроверь /matches")
+        except Exception:
+            pass
+        try:
+            bot.send_message(target_id, f"🔥 У тебя взаимная симпатия с {my_name}!\nПроверь /matches")
+        except Exception:
+            pass
+    else:
+        try:
+            bot.send_message(
+                target_id,
+                "👀 <b>Кто-то лайкнул твою анкету!</b>\n\n"
+                "Но мы не скажем кто это, пока ты не лайкнешь в ответ 😏\n"
+                "Жми /search и ищи.",
+                parse_mode="HTML"
+            )
+        except Exception:
+            pass
+
+    return jsonify({"ok": True, "matched": matched, "target_name": target_name})
+
+
 # ================= КОМАНДЫ СТАРТА =================
 pending_anketa = {}
 pending_search = {}
