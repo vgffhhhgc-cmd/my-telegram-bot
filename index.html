@@ -6,11 +6,11 @@
     <title>Личное дело</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Marck+Script&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         * {
-            font-family: 'Marck Script', cursive;
+            font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
             box-sizing: border-box;
         }
         body {
@@ -72,11 +72,11 @@
         }
         h1 {
             text-align: center;
-            font-size: 29px;
-            font-weight: 400;
+            font-size: 21px;
+            font-weight: 600;
             margin-top: 0;
             margin-bottom: 14px;
-            letter-spacing: 0.5px;
+            letter-spacing: 1px;
             color: #e6dfe3;
         }
         .profile-top-bar {
@@ -96,7 +96,8 @@
             border: 1px solid rgba(156, 143, 150, 0.55);
             border-radius: 12px;
             color: #f3eef1;
-            font-size: 17px;
+            font-size: 14px;
+            font-weight: 500;
             cursor: pointer;
         }
         .chats-icon-btn:active {
@@ -105,25 +106,26 @@
         .info-row {
             display: flex;
             align-items: baseline;
-            margin-bottom: 10px;
-            font-size: 19px;
+            margin-bottom: 9px;
+            font-size: 15px;
             border-bottom: 1px dashed rgba(156, 143, 150, 0.24);
             padding-bottom: 6px;
         }
         .info-label {
             color: #b7a9b0;
-            width: 96px;
+            width: 88px;
             flex-shrink: 0;
         }
         .info-value {
             color: #f2edf0;
+            font-weight: 500;
         }
         .bio {
-            font-size: 20px;
+            font-size: 15px;
             margin-top: 14px;
             margin-bottom: 16px;
             color: #d6cdd2;
-            line-height: 1.3;
+            line-height: 1.45;
         }
         .extra-block {
             margin-top: 12px;
@@ -132,8 +134,8 @@
             background: rgba(54, 47, 51, 0.72);
             border: 1px solid rgba(156, 143, 150, 0.25);
             border-radius: 14px;
-            font-size: 17px;
-            line-height: 1.4;
+            font-size: 14px;
+            line-height: 1.45;
         }
         .flag-box {
             background: rgba(44, 37, 40, 0.78);
@@ -147,7 +149,8 @@
             color: #e6dfe3;
             margin-bottom: 6px;
             display: block;
-            font-size: 18px;
+            font-size: 14px;
+            font-weight: 600;
         }
         .flag-box .extra-title {
             color: #cfc5ca;
@@ -157,14 +160,14 @@
         }
         .extra-list {
             color: #ded6da;
-            font-size: 17px;
+            font-size: 14px;
         }
         .rep-item {
             padding: 10px;
             border-radius: 12px;
             margin-bottom: 8px;
-            font-size: 17px;
-            line-height: 1.3;
+            font-size: 14px;
+            line-height: 1.4;
         }
         .flag-item {
             background: rgba(29, 25, 27, 0.85);
@@ -183,12 +186,13 @@
             align-items: center;
             color: #f3eef1;
             margin-bottom: 4px;
-            font-size: 18px;
+            font-size: 14px;
+            font-weight: 600;
         }
         .rep-caption {
-            font-size: 17px;
+            font-size: 13px;
             color: #cfc5ca;
-            line-height: 1.25;
+            line-height: 1.35;
         }
         .match-card {
             display: flex;
@@ -205,8 +209,8 @@
             margin-bottom: 0;
         }
         .match-avatar {
-            width: 50px;
-            height: 50px;
+            width: 48px;
+            height: 48px;
             border-radius: 12px;
             object-fit: cover;
             background-color: #211c1e;
@@ -218,12 +222,13 @@
             min-width: 0;
         }
         .match-name {
-            font-size: 19px;
+            font-size: 15px;
+            font-weight: 600;
             color: #f3eef1;
-            line-height: 1.2;
+            line-height: 1.25;
         }
         .match-sub {
-            font-size: 16px;
+            font-size: 13px;
             color: #cfc5ca;
             margin-top: 2px;
             white-space: nowrap;
@@ -232,7 +237,8 @@
         }
         .fake-tag {
             display: inline-block;
-            font-size: 13px;
+            font-size: 11px;
+            font-weight: 500;
             background-color: rgba(20, 17, 19, 0.92);
             border: 1px solid rgba(156, 143, 150, 0.4);
             color: #ded6da;
@@ -242,21 +248,22 @@
         }
         .empty-text {
             color: #cfc5ca;
-            font-size: 17px;
-            line-height: 1.35;
+            font-size: 14px;
+            line-height: 1.45;
         }
         .mood-badge {
             display: inline-block;
-            padding: 5px 12px;
+            padding: 5px 11px;
             border-radius: 12px;
-            font-size: 17px;
+            font-size: 13px;
+            font-weight: 500;
             background: rgba(114, 100, 106, 0.26);
             border: 1px solid rgba(156, 143, 150, 0.45);
             color: #ece6e9;
         }
         .progress-container {
             margin-top: 16px;
-            font-size: 17px;
+            font-size: 14px;
         }
         .progress-bar {
             height: 8px;
@@ -285,17 +292,19 @@
             border-bottom: 1px dashed rgba(156, 143, 150, 0.28);
         }
         .chat-peer-title {
-            font-size: 20px;
+            font-size: 16px;
+            font-weight: 600;
             color: #f2edf0;
-            line-height: 1.2;
+            line-height: 1.25;
         }
         .small-back-btn {
-            padding: 4px 10px;
+            padding: 5px 10px;
             background: rgba(114, 100, 106, 0.28);
             border: 1px solid rgba(156, 143, 150, 0.45);
             border-radius: 10px;
             color: #f2edf0;
-            font-size: 16px;
+            font-size: 13px;
+            font-weight: 500;
             cursor: pointer;
             flex-shrink: 0;
         }
@@ -314,10 +323,10 @@
         }
         .msg-bubble {
             max-width: 82%;
-            padding: 7px 11px;
+            padding: 8px 12px;
             border-radius: 12px;
-            font-size: 17px;
-            line-height: 1.25;
+            font-size: 14px;
+            line-height: 1.38;
             word-break: break-word;
         }
         .msg-me {
@@ -340,33 +349,34 @@
         .chat-input {
             flex: 1;
             min-width: 0;
-            padding: 8px 11px;
+            padding: 9px 12px;
             background: rgba(20, 17, 19, 0.94);
             border: 1px solid rgba(156, 143, 150, 0.45);
             border-radius: 12px;
             color: #f3eef1;
-            font-size: 17px;
+            font-size: 14px;
             outline: none;
         }
         .chat-input:focus {
             border-color: #cfc5ca;
         }
         .send-btn {
-            padding: 8px 13px;
+            padding: 9px 14px;
             background: rgba(156, 143, 150, 0.22);
             border: 1px solid rgba(156, 143, 150, 0.65);
             border-radius: 12px;
             color: #f3eef1;
-            font-size: 17px;
+            font-size: 14px;
+            font-weight: 500;
             cursor: pointer;
             flex-shrink: 0;
         }
         .loading {
             text-align: center;
-            font-size: 22px;
+            font-size: 17px;
             color: #e3dbe0;
             margin-top: 44px;
-            line-height: 1.35;
+            line-height: 1.4;
         }
         .retry-btn {
             display: inline-block;
@@ -376,7 +386,8 @@
             border: 1px solid rgba(156, 143, 150, 0.6);
             color: #f3eef1;
             border-radius: 12px;
-            font-size: 18px;
+            font-size: 14px;
+            font-weight: 500;
             cursor: pointer;
         }
         .close-btn {
@@ -389,7 +400,8 @@
             color: #f2edf0;
             text-align: center;
             border-radius: 14px;
-            font-size: 19px;
+            font-size: 15px;
+            font-weight: 500;
             text-decoration: none;
             cursor: pointer;
         }
@@ -415,9 +427,10 @@
             background: transparent;
             border: 1px solid transparent;
             color: #9e9198;
-            font-size: 16px;
-            line-height: 1.15;
-            padding: 6px 5px;
+            font-size: 13px;
+            font-weight: 500;
+            line-height: 1.2;
+            padding: 7px 5px;
             border-radius: 11px;
             cursor: pointer;
         }
@@ -626,7 +639,7 @@
             document.getElementById('app').innerHTML = `
                 <div class="card">
                     <div class="psycho-photo-wrap">
-                        ${data.photo ? `<img src="${data.photo}" class="photo">` : `<div class="photo" style="display:flex;align-items:center;justify-content:center;color:#cfc5ca;font-size:20px;">Нет фото</div>`}
+                        ${data.photo ? `<img src="${data.photo}" class="photo">` : `<div class="photo" style="display:flex;align-items:center;justify-content:center;color:#cfc5ca;font-size:15px;">Нет фото</div>`}
                         ${PSYCHO_FRAME_SVG}
                     </div>
                     <div class="content">
@@ -1047,4 +1060,4 @@
         loadProfile();
     </script>
 </body>
-</html>
+    </html>
