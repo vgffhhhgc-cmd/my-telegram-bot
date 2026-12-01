@@ -87,16 +87,21 @@
             margin-bottom: 12px;
             flex-wrap: wrap;
         }
+        .top-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
         .chats-icon-btn {
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 6px 12px;
+            padding: 6px 11px;
             background: rgba(156, 143, 150, 0.18);
             border: 1px solid rgba(156, 143, 150, 0.55);
             border-radius: 12px;
             color: #f3eef1;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 500;
             cursor: pointer;
         }
@@ -162,6 +167,68 @@
         .extra-list {
             color: #ded6da;
             font-size: 14px;
+        }
+        .tags-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .mini-tag {
+            display: inline-block;
+            padding: 4px 9px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 500;
+            background: rgba(29, 25, 27, 0.85);
+            border: 1px solid rgba(156, 143, 150, 0.32);
+            color: #e3dbe0;
+        }
+        .swipe-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 14px;
+        }
+        .swipe-btn {
+            flex: 1;
+            padding: 11px 12px;
+            border-radius: 14px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid rgba(156, 143, 150, 0.45);
+            color: #f3eef1;
+        }
+        .swipe-btn:active {
+            transform: scale(0.98);
+        }
+        .btn-pass {
+            background: rgba(44, 37, 40, 0.9);
+            border-color: rgba(156, 143, 150, 0.35);
+        }
+        .btn-like {
+            background: rgba(156, 143, 150, 0.24);
+            border-color: rgba(156, 143, 150, 0.72);
+        }
+        .feed-counter {
+            text-align: center;
+            font-size: 12px;
+            color: #b7a9b0;
+            margin-bottom: 10px;
+        }
+        .match-banner {
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(74, 62, 68, 0.88);
+            border: 1px solid rgba(156, 143, 150, 0.65);
+            margin-bottom: 12px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .match-banner-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
         }
         .rep-item {
             padding: 10px;
@@ -474,6 +541,11 @@
         let activePeer = null;
         let chatPollTimer = null;
 
+        let feedQueue = [];
+        let feedLoaded = false;
+        let feedSending = false;
+        let lastMatchNotice = null;
+
         const MOODS = {
             "free": "Свободен(на)",
             "not_searching": "Не ищу",
@@ -637,6 +709,13 @@
             const uniqueViewers = data.unique_viewers ?? 0;
             const activityStatus = data.activity_status || 'Недавно';
 
+            const topButtonsHTML = isOwnProfile
+                ? `<div class="top-actions">
+                        <button type="button" class="chats-icon-btn" onclick="openSwipeFeed()">🃏 Листать</button>
+                        <button type="button" class="chats-icon-btn" onclick="renderChatsList()">💬 Чаты${chatsCount ? ` (${chatsCount})` : ''}</button>
+                   </div>`
+                : '';
+
             document.getElementById('app').innerHTML = `
                 <div class="card">
                     <div class="psycho-photo-wrap">
@@ -648,7 +727,7 @@
 
                         <div class="profile-top-bar">
                             ${moodHTML || '<div></div>'}
-                            <button type="button" class="chats-icon-btn" onclick="renderChatsList()">💬 Чаты${chatsCount ? ` (${chatsCount})` : ''}</button>
+                            ${topButtonsHTML}
                         </div>
 
                         <div class="info-row"><div class="info-label">Имя</div><div class="info-value">${data.name || '—'}</div></div>
@@ -679,6 +758,165 @@
 
                 <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
             `;
+        }
+
+        function openSwipeFeed(forceReload = false) {
+            stopChatPolling();
+            setChatScreenMode(false);
+            setActiveNav('vizitka');
+
+            if (feedLoaded && !forceReload) {
+                renderSwipeCard();
+                return;
+            }
+
+            document.getElementById('app').innerHTML = `<div class="loading">Подбираем анкеты...</div>`;
+            fetch(`/api/feed/${uid}`)
+                .then(res => res.json())
+                .then(resData => {
+                    if (resData.error) {
+                        document.getElementById('app').innerHTML = `
+                            <div class="loading">
+                                <div>${resData.error}</div>
+                                <button class="retry-btn" onclick="renderVizitka(profileData)">⬅️ Назад в профиль</button>
+                            </div>
+                        `;
+                        return;
+                    }
+                    feedQueue = resData.candidates || [];
+                    feedLoaded = true;
+                    renderSwipeCard();
+                })
+                .catch(() => {
+                    document.getElementById('app').innerHTML = `
+                        <div class="loading">
+                            <div>Не удалось загрузить ленту анкет.</div>
+                            <button class="retry-btn" onclick="openSwipeFeed(true)">Попробовать снова</button>
+                        </div>
+                    `;
+                });
+        }
+
+        function renderSwipeCard() {
+            const bannerHTML = lastMatchNotice
+                ? `<div class="match-banner">
+                        <div>🔥 <b>Взаимная симпатия с ${lastMatchNotice.name || 'кандидатом'}!</b></div>
+                        <div class="match-banner-actions">
+                            <button type="button" class="small-back-btn" onclick="openChatFromMatch('${lastMatchNotice.id}', '${(lastMatchNotice.name || '').replace(/'/g, "\\'")}', '${(lastMatchNotice.photo || '').replace(/'/g, "\\'")}')">💬 Написать</button>
+                            <button type="button" class="small-back-btn" onclick="lastMatchNotice = null; renderSwipeCard();">Ок</button>
+                        </div>
+                   </div>`
+                : '';
+
+            if (!feedQueue.length) {
+                document.getElementById('app').innerHTML = `
+                    <div class="card">
+                        <div class="content">
+                            <div class="chat-header-bar">
+                                <div class="chat-peer-title">🃏 ЛЕНТА АНКЕТ</div>
+                                <button type="button" class="small-back-btn" onclick="renderVizitka(profileData)">⬅️ Профиль</button>
+                            </div>
+                            ${bannerHTML}
+                            <div class="extra-block">
+                                <div class="empty-text">Новые подходящие анкеты пока закончились. Загляни позже или обнови ленту.</div>
+                                <button type="button" class="retry-btn" onclick="openSwipeFeed(true)">🔄 Обновить ленту</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
+                `;
+                return;
+            }
+
+            const cand = feedQueue[0];
+            const moodLabel = cand.mood && MOODS[cand.mood] ? `<div class="mood-badge">💭 ${MOODS[cand.mood]}</div>` : '<div></div>';
+
+            const tags = [];
+            if (cand.purpose) tags.push(`🎯 ${cand.purpose}`);
+            if (Array.isArray(cand.interests)) cand.interests.forEach(i => tags.push(`🧩 ${i}`));
+            if (Array.isArray(cand.character)) cand.character.forEach(c => tags.push(`🎭 ${c}`));
+
+            const tagsHTML = tags.length
+                ? `<div class="extra-block"><span class="extra-title">О кандидате</span><div class="tags-row">${tags.map(t => `<span class="mini-tag">${t}</span>`).join('')}</div></div>`
+                : '';
+
+            document.getElementById('app').innerHTML = `
+                <div class="card">
+                    <div class="psycho-photo-wrap">
+                        ${cand.photo ? `<img src="${cand.photo}" class="photo">` : `<div class="photo" style="display:flex;align-items:center;justify-content:center;color:#cfc5ca;font-size:15px;">Нет фото</div>`}
+                        ${PSYCHO_FRAME_SVG}
+                    </div>
+                    <div class="content">
+                        <div class="chat-header-bar">
+                            <div class="chat-peer-title">🃏 ЛЕНТА АНКЕТ</div>
+                            <button type="button" class="small-back-btn" onclick="renderVizitka(profileData)">⬅️ Профиль</button>
+                        </div>
+
+                        <div class="feed-counter">Осталось в подборке: ${feedQueue.length}</div>
+                        ${bannerHTML}
+
+                        <div class="profile-top-bar">
+                            ${moodLabel}
+                            <span class="mini-tag">🕒 ${cand.activity_status || 'Недавно'}</span>
+                        </div>
+
+                        <div class="info-row"><div class="info-label">Имя</div><div class="info-value">${cand.name || '—'}</div></div>
+                        <div class="info-row"><div class="info-label">Возраст</div><div class="info-value">${cand.age || '—'}</div></div>
+                        <div class="info-row"><div class="info-label">Город</div><div class="info-value">${cand.city || '—'}</div></div>
+
+                        <div class="bio">${cand.bio ? cand.bio : 'Пользователь еще ничего о себе не написал.'}</div>
+
+                        ${tagsHTML}
+
+                        <div class="swipe-actions">
+                            <button type="button" class="swipe-btn btn-pass" onclick="sendSwipeAction('pass')">👎 Пропуск</button>
+                            <button type="button" class="swipe-btn btn-like" onclick="sendSwipeAction('like')">❤️ Лайк</button>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
+            `;
+        }
+
+        function openChatFromMatch(peerId, peerName, peerPhoto) {
+            lastMatchNotice = null;
+            ensureThread(peerId, peerName || `Собеседник #${peerId}`, peerPhoto || '');
+            openChatRoom(peerId);
+        }
+
+        function sendSwipeAction(action) {
+            if (feedSending || !feedQueue.length) return;
+            const current = feedQueue[0];
+            feedSending = true;
+
+            fetch('/api/feed/action', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    uid: Number(uid),
+                    target_id: Number(current.id),
+                    action: action
+                })
+            })
+            .then(res => res.json())
+            .then(resData => {
+                feedQueue.shift();
+                matchesLoaded = false;
+                if (action === 'like' && resData && resData.matched) {
+                    lastMatchNotice = {
+                        id: current.id,
+                        name: resData.target_name || current.name,
+                        photo: current.photo || ''
+                    };
+                }
+                feedSending = false;
+                renderSwipeCard();
+            })
+            .catch(() => {
+                feedSending = false;
+                renderSwipeCard();
+            });
         }
 
         function paintChatsList() {
@@ -1043,7 +1281,9 @@
                         return;
                     }
 
-                    if (initialTab === 'chats') {
+                    if (initialTab === 'feed') {
+                        openSwipeFeed();
+                    } else if (initialTab === 'chats') {
                         renderChatsList();
                     } else if (initialTab === 'matches') {
                         switchTab('matches');
