@@ -15,10 +15,10 @@
         }
         body {
             background:
-                radial-gradient(circle at 15% 12%, rgba(167, 139, 250, 0.14), transparent 45%),
-                radial-gradient(circle at 85% 20%, rgba(45, 212, 191, 0.10), transparent 48%),
-                #120e1a;
-            color: #f1f5f9;
+                radial-gradient(circle at 18% 12%, rgba(156, 143, 150, 0.14), transparent 45%),
+                radial-gradient(circle at 82% 18%, rgba(114, 100, 106, 0.14), transparent 48%),
+                #0d0b0c;
+            color: #ece6e9;
             margin: 0;
             padding: 16px 16px 86px 16px;
             display: flex;
@@ -33,7 +33,7 @@
             margin-top: 0;
             margin-bottom: 16px;
             letter-spacing: 0.5px;
-            color: #e2e8f0;
+            color: #e6dfe3;
         }
         .matches-container {
             width: 100%;
@@ -43,11 +43,11 @@
             gap: 12px;
         }
         .match-card {
-            background: linear-gradient(165deg, rgba(30, 24, 43, 0.96), rgba(18, 14, 26, 0.98));
-            border: 1px solid rgba(167, 139, 250, 0.28);
+            background: linear-gradient(165deg, rgba(46, 40, 43, 0.96), rgba(20, 17, 19, 0.98));
+            border: 1px solid rgba(156, 143, 150, 0.34);
             border-radius: 18px;
             overflow: hidden;
-            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
             display: flex;
             align-items: center;
             padding: 10px;
@@ -58,8 +58,8 @@
             height: 68px;
             border-radius: 14px;
             object-fit: cover;
-            background-color: #1e182b;
-            border: 1px solid rgba(45, 212, 191, 0.5);
+            background-color: #252022;
+            border: 1px solid rgba(156, 143, 150, 0.55);
             flex-shrink: 0;
         }
         .info {
@@ -68,23 +68,23 @@
         }
         .name {
             font-size: 22px;
-            color: #f8fafc;
+            color: #f3eef1;
             margin-bottom: 3px;
             line-height: 1.2;
         }
         .city {
             font-size: 17px;
-            color: #cbd5e1;
+            color: #cfc5ca;
         }
         .fake-badge {
             display: inline-block;
             font-size: 13px;
-            background-color: rgba(18, 14, 26, 0.9);
-            color: #99f6e4;
+            background-color: rgba(20, 17, 19, 0.92);
+            color: #ded6da;
             padding: 1px 6px;
             border-radius: 6px;
             margin-left: 6px;
-            border: 1px solid rgba(148, 163, 184, 0.35);
+            border: 1px solid rgba(156, 143, 150, 0.4);
         }
         .actions {
             display: flex;
@@ -93,9 +93,9 @@
             flex-shrink: 0;
         }
         .btn {
-            background: rgba(167, 139, 250, 0.16);
-            color: #f1f5f9;
-            border: 1px solid rgba(167, 139, 250, 0.45);
+            background: rgba(114, 100, 106, 0.28);
+            color: #f2edf0;
+            border: 1px solid rgba(156, 143, 150, 0.45);
             padding: 6px 11px;
             border-radius: 11px;
             font-size: 16px;
@@ -107,14 +107,14 @@
             transform: scale(0.97);
         }
         .btn-chat {
-            background: rgba(45, 212, 191, 0.16);
-            border-color: rgba(45, 212, 191, 0.65);
-            color: #99f6e4;
+            background: rgba(156, 143, 150, 0.22);
+            border-color: rgba(156, 143, 150, 0.65);
+            color: #f6f2f4;
         }
         .loading, .empty {
             text-align: center;
             font-size: 21px;
-            color: #cbd5e1;
+            color: #cfc5ca;
             margin-top: 48px;
             line-height: 1.35;
         }
@@ -123,9 +123,9 @@
             width: 100%;
             max-width: 400px;
             padding: 11px;
-            background: rgba(36, 29, 52, 0.92);
-            border: 1px solid rgba(148, 163, 184, 0.32);
-            color: #f1f5f9;
+            background: rgba(46, 40, 43, 0.92);
+            border: 1px solid rgba(156, 143, 150, 0.34);
+            color: #f2edf0;
             text-align: center;
             border-radius: 14px;
             font-size: 19px;
@@ -141,9 +141,9 @@
             bottom: 0;
             left: 0;
             right: 0;
-            background: rgba(18, 14, 26, 0.96);
+            background: rgba(15, 12, 14, 0.96);
             backdrop-filter: blur(8px);
-            border-top: 1px solid rgba(148, 163, 184, 0.24);
+            border-top: 1px solid rgba(156, 143, 150, 0.26);
             display: flex;
             justify-content: space-around;
             padding: 7px 8px 10px 8px;
@@ -154,7 +154,7 @@
             max-width: 136px;
             background: transparent;
             border: 1px solid transparent;
-            color: #94a3b8;
+            color: #9e9198;
             font-size: 16px;
             line-height: 1.15;
             padding: 6px 5px;
@@ -162,9 +162,9 @@
             cursor: pointer;
         }
         .nav-btn.active {
-            background: rgba(167, 139, 250, 0.18);
-            border-color: rgba(45, 212, 191, 0.5);
-            color: #f1f5f9;
+            background: rgba(156, 143, 150, 0.2);
+            border-color: rgba(156, 143, 150, 0.55);
+            color: #f3eef1;
         }
     </style>
 </head>
@@ -289,7 +289,7 @@
                         <div class="match-card">
                             ${m.photo
                                 ? `<img src="${m.photo}" class="avatar">`
-                                : `<div class="avatar" style="display:flex;align-items:center;justify-content:center;color:#c4b5fd;font-size:14px;">Нет фото</div>`
+                                : `<div class="avatar" style="display:flex;align-items:center;justify-content:center;color:#cfc5ca;font-size:14px;">Нет фото</div>`
                             }
                             <div class="info">
                                 <div class="name">${m.name || 'Без имени'}, ${m.age || '—'}${m.is_fake ? `<span class="fake-badge">фейк</span>` : ''}</div>
