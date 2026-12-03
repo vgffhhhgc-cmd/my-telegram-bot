@@ -1,8 +1,8 @@
+import json
 import os
 from io import BytesIO
 from datetime import datetime, timezone
 from flask import Flask, send_from_directory, jsonify, request
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import requests
 import telebot
 from telebot import types
@@ -315,7 +315,6 @@ def api_get_profile(uid):
     if not data:
         return jsonify({"error": "Анкета не найдена"}), 404
 
-
     if viewer_id and viewer_id != uid:
         result = users_col.update_one({"_id": uid}, {"$addToSet": {"viewers": viewer_id}})
         if result.modified_count > 0:
@@ -330,7 +329,6 @@ def api_get_profile(uid):
                 except Exception:
                     pass
 
-
     photo_url = None
     if data.get("photo"):
         try:
@@ -342,7 +340,6 @@ def api_get_profile(uid):
         except Exception:
             pass
 
-
     flags_count = user.get("flags_count", {})
     top_flags = [
         {"key": k, "emoji": FLAGS[k][0], "title": FLAGS[k][1], "caption": FLAGS[k][2], "count": v}
@@ -350,14 +347,12 @@ def api_get_profile(uid):
         if v > 0 and k in FLAGS
     ]
 
-
     vibes_count = user.get("received_vibes", {})
     top_vibes = [
         {"key": k, "emoji": VIBES[k][0], "title": VIBES[k][1], "count": v}
         for k, v in sorted(vibes_count.items(), key=lambda x: x[1], reverse=True)
         if v > 0 and k in VIBES
     ]
-
 
     return jsonify({
         "name": data.get("name"), "age": data.get("age"), "gender": data.get("gender"),
@@ -694,6 +689,63 @@ def api_get_rewound_candidate(uid):
         "candidate": build_candidate_payload(target, viewer_uid=uid),
         "can_rewind": bool(user.get("last_skipped_id"))
     })
+
+
+def _fetch_photo_bytes(photo_val):
+    if not photo_val:
+        return None
+    photo_str = str(photo_val)
+    if photo_str.startswith("http"):
+        resp = requests.get(photo_str, timeout=10)
+        resp.raise_for_status()
+        return resp.content
+    file_info = bot.get_file(photo_str)
+    url = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
+    resp = requests.get(url, timeout=10)
+    resp.raise_for_status()
+    return resp.content
+
+
+def _prepare_raw_photo(photo_val):
+    raw_bytes = _fetch_photo_bytes(photo_val)
+    if not raw_bytes:
+        return None
+    bio = BytesIO(raw_bytes)
+    bio.name = "photo.jpg"
+    return bio
+
+
+def _send_paid_incognito_photo(chat_id, uid, sender_id, sender_data, caption, reply_markup=None):
+    raw_bytes = _fetch_photo_bytes(sender_data.get("photo"))
+    if not raw_bytes:
+        bot.send_message(chat_id, caption, reply_markup=reply_markup, parse_mode="HTML")
+        return
+
+    media_item = {
+        "type": "photo",
+        "media": "attach://incognito_photo",
+    }
+    files = {
+        "incognito_photo": ("incognito_photo.jpg", raw_bytes, "image/jpeg"),
+    }
+    params = {
+        "chat_id": chat_id,
+        "star_count": INCOGNITO_UNLOCK_STARS_PRICE,
+        "media": json.dumps([media_item]),
+        "caption": caption,
+        "parse_mode": "HTML",
+        "payload": f"unlock_vibe:{uid}:{sender_id}",
+    }
+    if reply_markup is not None:
+        params["reply_markup"] = reply_markup.to_json()
+
+    resp = requests.post(
+        f"https://api.telegram.org/bot{TOKEN}/sendPaidMedia",
+        data=params,
+        files=files,
+        timeout=15,
+    )
+    resp.raise_for_status()
 
 
 def _send_unlocked_incognito_profile(chat_id, sender_id, sender_data):
@@ -1645,84 +1697,6 @@ def _edit_vibe_message(call, text, reply_markup):
         )
 
 
-def _fetch_photo_bytes(photo_val):
-    if not photo_val:
-        return None
-    photo_str = str(photo_val)
-    if photo_str.startswith("http"):
-        resp = requests.get(photo_str, timeout=10)
-        resp.raise_for_status()
-        return resp.content
-    file_info = bot.get_file(photo_str)
-    url = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
-    resp = requests.get(url, timeout=10)
-    resp.raise_for_status()
-    return resp.content
-
-
-def _prepare_raw_photo(photo_val):
-    raw_bytes = _fetch_photo_bytes(photo_val)
-    if not raw_bytes:
-        return None
-    bio = BytesIO(raw_bytes)
-    bio.name = "photo.jpg"
-    return bio
-
-
-def _load_stamp_font(size):
-    candidates = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-        "C:/Windows/Fonts/arialbd.ttf",
-    ]
-    for path in candidates:
-        if os.path.exists(path):
-            try:
-                return ImageFont.truetype(path, size)
-            except Exception:
-                pass
-    return ImageFont.load_default()
-
-
-def _prepare_incognito_photo(photo_val):
-    raw_bytes = _fetch_photo_bytes(photo_val)
-    if not raw_bytes:
-        return None
-
-    with Image.open(BytesIO(raw_bytes)) as img:
-        base = img.convert("RGBA")
-        w, h = base.size
-        blurred = base.filter(ImageFilter.GaussianBlur(radius=max(24, min(w, h) // 16)))
-
-        overlay = Image.new("RGBA", (w, h), (0, 0, 0, 95))
-        blurred = Image.alpha_composite(blurred, overlay)
-
-        draw = ImageDraw.Draw(blurred)
-        label = f"{INCOGNITO_UNLOCK_STARS_PRICE} ⭐️"
-        font_size = max(36, min(w, h) // 7)
-        font = _load_stamp_font(font_size)
-
-        bbox = draw.textbbox((0, 0), label, font=font)
-        tw = bbox[2] - bbox[0]
-        th = bbox[3] - bbox[1]
-        pad_x = max(24, tw // 5)
-        pad_y = max(14, th // 4)
-
-        x0 = (w - tw) // 2 - pad_x
-        y0 = (h - th) // 2 - pad_y
-        x1 = (w + tw) // 2 + pad_x
-        y1 = (h + th) // 2 + pad_y
-
-        draw.rounded_rectangle([x0, y0, x1, y1], radius=max(16, pad_y), fill=(18, 18, 22, 220))
-        draw.text(((w - tw) // 2, (h - th) // 2 - bbox[1]), label, font=font, fill=(255, 215, 70, 255))
-
-        out = BytesIO()
-        out.name = "incognito_150.jpg"
-        blurred.convert("RGB").save(out, format="JPEG", quality=85)
-        out.seek(0)
-        return out
-
-
 @bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_menu_"))
 def vibe_menu(call):
     uid = call.from_user.id
@@ -1842,30 +1816,21 @@ def vibe_view(call):
         "</blockquote>"
     )
 
-    kb = types.InlineKeyboardMarkup(row_width=1)
-    kb.add(
-        types.InlineKeyboardButton(
-            f"🔓 Открыть за {INCOGNITO_UNLOCK_STARS_PRICE} ⭐️",
-            callback_data=f"vibe_unlock_{sender_id}"
-        )
-    )
+    kb = types.InlineKeyboardMarkup(row_width=2)
     kb.add(
         types.InlineKeyboardButton("🎁 Отправить в ответ", callback_data=f"vibe_reply_{sender_id}"),
         types.InlineKeyboardButton("❌ Закрыть", callback_data="close_message")
     )
 
     try:
-        photo_payload = _prepare_incognito_photo(sender_data.get("photo"))
-        if photo_payload:
-            bot.send_photo(
-                call.message.chat.id,
-                photo_payload,
-                caption=txt,
-                reply_markup=kb,
-                parse_mode="HTML",
-            )
-        else:
-            bot.send_message(call.message.chat.id, txt, reply_markup=kb, parse_mode="HTML")
+        _send_paid_incognito_photo(
+            call.message.chat.id,
+            uid,
+            sender_id,
+            sender_data,
+            caption=txt,
+            reply_markup=kb,
+        )
         try:
             bot.delete_message(call.message.chat.id, call.message.message_id)
         except Exception:
@@ -1878,39 +1843,6 @@ def vibe_view(call):
             pass
 
     bot.answer_callback_query(call.id)
-
-
-@bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_unlock_"))
-def vibe_unlock(call):
-    uid = call.from_user.id
-    touch_activity(uid)
-    sender_id = int(call.data.split("_")[2])
-    sender_data = get_profile(sender_id)
-
-    if not sender_data:
-        return bot.answer_callback_query(call.id, "Этот пользователь уже удалил анкету 🥀", show_alert=True)
-
-    viewer_user = get_user(uid) or {}
-    if sender_id in viewer_user.get("unlocked_vibes", []):
-        _send_unlocked_incognito_profile(call.message.chat.id, sender_id, sender_data)
-        return bot.answer_callback_query(call.id)
-
-    payload = f"unlock_vibe:{uid}:{sender_id}"
-    prices = [types.LabeledPrice(label="Открыть инкогнито-анкету", amount=INCOGNITO_UNLOCK_STARS_PRICE)]
-
-    try:
-        bot.send_invoice(
-            call.message.chat.id,
-            title="Открыть инкогнито",
-            description="Показать фото без цензуры, имя, возраст, город и описание отправителя",
-            invoice_payload=payload,
-            provider_token="",
-            currency="XTR",
-            prices=prices,
-        )
-        bot.answer_callback_query(call.id)
-    except Exception as e:
-        bot.answer_callback_query(call.id, f"Ошибка счёта: {e}", show_alert=True)
 
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_reply_"))
