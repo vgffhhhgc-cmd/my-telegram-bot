@@ -1,6 +1,8 @@
 import os
+from io import BytesIO
 from datetime import datetime, timezone
 from flask import Flask, send_from_directory, jsonify, request
+import requests
 import telebot
 from telebot import types
 from pymongo import MongoClient
@@ -1649,6 +1651,19 @@ def _edit_vibe_message(call, text, reply_markup):
         )
 
 
+def _prepare_incognito_photo(photo_val):
+    if not photo_val:
+        return None
+    photo_str = str(photo_val)
+    if photo_str.startswith("http"):
+        resp = requests.get(photo_str, timeout=10)
+        resp.raise_for_status()
+        bio = BytesIO(resp.content)
+        bio.name = "incognito.jpg"
+        return bio
+    return photo_str
+
+
 @bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_menu_"))
 def vibe_menu(call):
     uid = call.from_user.id
@@ -1760,12 +1775,6 @@ def vibe_view(call):
         return bot.answer_callback_query(call.id, "Этот пользователь уже удалил анкету 🥀", show_alert=True)
 
 
-    try:
-        bot.delete_message(call.message.chat.id, call.message.message_id)
-    except Exception:
-        pass
-
-
     txt = (
         "〔 <b>SYSTEM: INCOGNITO</b> 〕\n\n"
         "<blockquote>"
@@ -1784,23 +1793,30 @@ def vibe_view(call):
     )
 
 
-    photo_val = sender_data.get("photo")
-    if photo_val and not str(photo_val).startswith("http"):
+    try:
+        photo_payload = _prepare_incognito_photo(sender_data.get("photo"))
+        if photo_payload:
+            bot.send_photo(
+                call.message.chat.id,
+                photo_payload,
+                caption=txt,
+                reply_markup=kb,
+                parse_mode="HTML",
+                has_spoiler=True,
+            )
+        else:
+            bot.send_message(call.message.chat.id, txt, reply_markup=kb, parse_mode="HTML")
         try:
-            file_info = bot.get_file(photo_val)
-            photo_val = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
+            bot.delete_message(call.message.chat.id, call.message.message_id)
         except Exception:
-            photo_val = sender_data.get("photo")
+            pass
+    except Exception:
+        bot.send_message(call.message.chat.id, txt, reply_markup=kb, parse_mode="HTML")
+        try:
+            bot.delete_message(call.message.chat.id, call.message.message_id)
+        except Exception:
+            pass
 
-
-    bot.send_photo(
-        call.message.chat.id,
-        photo_val,
-        caption=txt,
-        reply_markup=kb,
-        parse_mode="HTML",
-        has_spoiler=True,
-    )
     bot.answer_callback_query(call.id)
 
 
