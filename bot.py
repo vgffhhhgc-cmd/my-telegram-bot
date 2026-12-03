@@ -869,7 +869,7 @@ def profile_command(message):
     ]
     
     if active_flags:
-        lines.append("\n🏷 <b>Повешенные метки:</b>")
+        lines.append("\n⚫️ <b>Повешенные метки:</b>")
         for key, cnt in active_flags[:3]:
             emoji, title, caption = FLAGS[key]
             lines.append(f"• {emoji} <b>{title}</b> ×{cnt} — <i>{caption}</i>")
@@ -1339,7 +1339,7 @@ def get_candidate_view(target, uid):
         if v > 0 and k in FLAGS
     ]
     if top_flags:
-        txt += "\n🏷 <b>Метки:</b>\n"
+        txt += "\n⚫️ <b>Метки:</b>\n"
         for k, cnt in top_flags[:2]:
             emoji, title, caption = FLAGS[k]
             txt += f"• {emoji} <b>{title}</b> ×{cnt} — <i>{caption}</i>\n"
