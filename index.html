@@ -49,6 +49,7 @@
             padding: 3px;
             background: linear-gradient(135deg, rgba(156, 143, 150, 0.75), rgba(74, 65, 69, 0.65));
             box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
         }
         .photo {
             width: 100%;
@@ -57,6 +58,54 @@
             display: block;
             background-color: #252022;
             border-radius: 15px;
+        }
+        .psycho-photo-wrap.locked .photo {
+            filter: blur(26px) brightness(0.75);
+            transform: scale(1.12);
+        }
+        .incognito-lock-overlay {
+            position: absolute;
+            inset: 3px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+            z-index: 2;
+        }
+        .incognito-price-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 11px 20px;
+            border-radius: 999px;
+            background: rgba(20, 17, 19, 0.82);
+            border: 1px solid rgba(156, 143, 150, 0.72);
+            color: #f6f2f4;
+            font-size: 20px;
+            font-weight: 600;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+        }
+        .reply-vibe-panel {
+            display: none;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 7px;
+            margin-top: 10px;
+        }
+        .reply-vibe-panel.open {
+            display: grid;
+        }
+        .reply-vibe-chip {
+            padding: 8px 6px;
+            border-radius: 11px;
+            background: rgba(58, 50, 54, 0.88);
+            border: 1px solid rgba(156, 143, 150, 0.42);
+            color: #f3eef1;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            text-align: center;
         }
         .content {
             padding: 14px 16px 16px 16px;
@@ -621,6 +670,7 @@
 
         const urlParams = new URLSearchParams(window.location.search);
         const uid = urlParams.get('uid');
+        const senderIdParam = urlParams.get('sender_id');
         const initialTab = urlParams.get('tab');
         const chatPeerIdParam = urlParams.get('chat_peer_id');
         const chatPeerNameParam = urlParams.get('chat_peer_name');
@@ -645,6 +695,7 @@
         let rewindPrice = 10;
         let rewindPaying = false;
         let lastMatchNotice = null;
+        let incognitoUnlocking = false;
         const brokenPhotoIds = new Set();
         const refreshedPhotoIds = new Set();
 
@@ -776,6 +827,178 @@
                 closeProfilePicker();
                 showAlert('Ошибка соединения при установке метки');
             });
+        }
+
+        function toggleReplyVibePanel() {
+            const panel = document.getElementById('reply-vibe-panel');
+            if (!panel) return;
+            panel.classList.toggle('open');
+        }
+
+        function sendIncognitoReplyVibe(targetSenderId, vibeKey) {
+            const actorId = Number(uid || viewerId || 0);
+            if (!actorId || !targetSenderId) return;
+            fetch('/api/feed/vibe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ uid: actorId, target_id: Number(targetSenderId), vibe_key: vibeKey })
+            })
+            .then(res => res.json().then(data => ({ ok: res.ok, data })))
+            .then(({ ok, data }) => {
+                const panel = document.getElementById('reply-vibe-panel');
+                if (panel) panel.classList.remove('open');
+                showAlert(ok ? (data.message || 'Ответный знак отправлен 🤫') : (data.error || 'Не удалось отправить'));
+            })
+            .catch(() => {
+                showAlert('Ошибка соединения при отправке');
+            });
+        }
+
+        function unlockIncognitoFromPhoto(targetSenderId) {
+            if (incognitoUnlocking) return;
+            const actorId = Number(uid || viewerId || 0);
+            if (!actorId || !targetSenderId) return;
+            incognitoUnlocking = true;
+
+            const pill = document.getElementById('incognito-price-pill');
+            if (pill) pill.textContent = '⏳ Оплата...';
+
+            fetch('/api/vibe/unlock/invoice', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ uid: actorId, sender_id: Number(targetSenderId) })
+            })
+            .then(res => res.json())
+            .then(resData => {
+                if (!resData.ok || !resData.invoice_link) {
+                    incognitoUnlocking = false;
+                    if (pill) pill.textContent = `${resData.price || 150} ⭐️`;
+                    showAlert(resData.error || 'Не удалось открыть счёт.');
+                    return;
+                }
+
+                const refreshIncognito = (attempt = 1) => {
+                    fetch(`/api/vibe/incognito?uid=${encodeURIComponent(actorId)}&sender_id=${encodeURIComponent(targetSenderId)}`)
+                        .then(r => r.json())
+                        .then(d => {
+                            if (d && d.unlocked) {
+                                incognitoUnlocking = false;
+                                renderIncognitoCard(d);
+                                return;
+                            }
+                            if (attempt < 5) {
+                                setTimeout(() => refreshIncognito(attempt + 1), 700);
+                            } else {
+                                incognitoUnlocking = false;
+                                if (pill) pill.textContent = `${resData.price || 150} ⭐️`;
+                            }
+                        })
+                        .catch(() => {
+                            incognitoUnlocking = false;
+                            if (pill) pill.textContent = `${resData.price || 150} ⭐️`;
+                        });
+                };
+
+                if (typeof Telegram.WebApp?.openInvoice === 'function') {
+                    Telegram.WebApp.openInvoice(resData.invoice_link, (status) => {
+                        if (status === 'paid') {
+                            setTimeout(() => refreshIncognito(1), 500);
+                        } else {
+                            incognitoUnlocking = false;
+                            if (pill) pill.textContent = `${resData.price || 150} ⭐️`;
+                        }
+                    });
+                } else {
+                    Telegram.WebApp?.openLink?.(resData.invoice_link);
+                    setTimeout(() => refreshIncognito(1), 1500);
+                }
+            })
+            .catch(() => {
+                incognitoUnlocking = false;
+                if (pill) pill.textContent = '150 ⭐️';
+                showAlert('Ошибка соединения при открытии счёта.');
+            });
+        }
+
+        function renderIncognitoCard(d) {
+            stopChatPolling();
+            setChatScreenMode(false);
+            const isUnlocked = Boolean(d.unlocked);
+            const sId = Number(d.sender_id || senderIdParam);
+            const vibesList = Array.isArray(d.vibes_list) && d.vibes_list.length
+                ? d.vibes_list
+                : BOT_VIBES.map(([key, emoji, title]) => ({ key, emoji, title }));
+
+            const replyButtonsHTML = vibesList.map(v =>
+                `<button type="button" class="reply-vibe-chip" onclick="sendIncognitoReplyVibe(${sId}, '${v.key}')">${v.emoji} ${v.title}</button>`
+            ).join('');
+
+            const photoWrapClass = isUnlocked ? 'psycho-photo-wrap' : 'psycho-photo-wrap locked';
+            const lockOverlayHTML = !isUnlocked
+                ? `<div class="incognito-lock-overlay" onclick="unlockIncognitoFromPhoto(${sId})">
+                        <div id="incognito-price-pill" class="incognito-price-pill">${d.price || 150} ⭐️</div>
+                   </div>`
+                : '';
+
+            const photoHTML = d.photo
+                ? `<img src="${d.photo}" class="photo">`
+                : `<div class="photo" style="display:flex;align-items:center;justify-content:center;color:#cfc5ca;font-size:15px;">Нет фото</div>`;
+
+            const nameText = isUnlocked ? (d.name || '—') : 'Инкогнито';
+            const ageText = isUnlocked ? (d.age || '—') : 'Скрыто';
+            const cityText = isUnlocked ? (d.city || '—') : 'Скрыто';
+            const bioText = isUnlocked ? (d.bio || 'Пользователь еще ничего о себе не написал.') : 'Информация скрыта.';
+
+            document.getElementById('app').innerHTML = `
+                <div class="card">
+                    <div class="${photoWrapClass}">
+                        ${photoHTML}
+                        ${lockOverlayHTML}
+                    </div>
+                    <div class="content">
+                        <h1>${isUnlocked ? '🔓 ИНКОГНИТО РАСКРЫТ' : '🕵️ ИНКОГНИТО'}</h1>
+
+                        <div class="info-row"><div class="info-label">Имя</div><div class="info-value">${nameText}</div></div>
+                        <div class="info-row"><div class="info-label">Возраст</div><div class="info-value">${ageText}</div></div>
+                        <div class="info-row"><div class="info-label">Город</div><div class="info-value">${cityText}</div></div>
+
+                        <div class="bio">${bioText}</div>
+
+                        <div class="profile-extra-actions">
+                            <button type="button" class="profile-action-btn" onclick="toggleReplyVibePanel()">🎁 Отправить в ответ</button>
+                        </div>
+
+                        <div id="reply-vibe-panel" class="reply-vibe-panel">
+                            ${replyButtonsHTML}
+                        </div>
+                    </div>
+                </div>
+
+                <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
+            `;
+        }
+
+        function openIncognitoVibeMode() {
+            clearTimeout(slowHintTimer);
+            const actorId = uid || viewerId;
+            document.getElementById('app').innerHTML = `
+                <div class="loading">
+                    <div>Загрузка инкогнито...</div>
+                    <div class="loading-sub">Если сервер на Render спал, запуск может занять пару секунд</div>
+                </div>
+            `;
+            fetch(`/api/vibe/incognito?uid=${encodeURIComponent(actorId)}&sender_id=${encodeURIComponent(senderIdParam)}`)
+                .then(res => res.json().then(data => ({ ok: res.ok, data })))
+                .then(({ ok, data }) => {
+                    if (!ok || data.error) {
+                        showLoadError(data.error || 'Не удалось загрузить инкогнито.');
+                        return;
+                    }
+                    renderIncognitoCard(data);
+                })
+                .catch(() => {
+                    showLoadError('Не удалось догрузить инкогнито.');
+                });
         }
 
         function isValidPhotoUrl(url) {
@@ -1627,6 +1850,11 @@
         }
 
         function loadProfile() {
+            if (senderIdParam && (uid || viewerId)) {
+                openIncognitoVibeMode();
+                return;
+            }
+
             if (!uid) {
                 document.getElementById('app').innerHTML = '<div class="loading">Ошибка: ID не найден.</div>';
                 return;
