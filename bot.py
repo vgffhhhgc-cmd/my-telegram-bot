@@ -1769,13 +1769,12 @@ def vibe_view(call):
     txt = (
         "〔 <b>SYSTEM: INCOGNITO</b> 〕\n\n"
         "<blockquote>"
-        f"👤 <b>Имя:</b> Инкогнито\n"
-        f"🎂 <b>Возраст:</b> {sender_data.get('age')}\n"
-        f"📍 <b>Город:</b> {sender_data.get('city')}\n"
+        "👤 <b>Имя:</b> Инкогнито\n"
+        "🎂 <b>Возраст:</b> Скрыто\n"
+        "📍 <b>Город:</b> Скрыто\n"
+        "\n📝 <b>О себе:</b>\n<i>Информация скрыта до взаимного шага.</i>"
+        "</blockquote>"
     )
-    if sender_data.get("bio"):
-        txt += f"\n📝 <b>О себе:</b>\n<i>{sender_data.get('bio')}</i>\n"
-    txt += "</blockquote>"
 
 
     kb = types.InlineKeyboardMarkup()
@@ -1785,7 +1784,23 @@ def vibe_view(call):
     )
 
 
-    bot.send_photo(call.message.chat.id, sender_data["photo"], caption=txt, reply_markup=kb, parse_mode="HTML")
+    photo_val = sender_data.get("photo")
+    if photo_val and not str(photo_val).startswith("http"):
+        try:
+            file_info = bot.get_file(photo_val)
+            photo_val = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
+        except Exception:
+            photo_val = sender_data.get("photo")
+
+
+    bot.send_photo(
+        call.message.chat.id,
+        photo_val,
+        caption=txt,
+        reply_markup=kb,
+        parse_mode="HTML",
+        has_spoiler=True,
+    )
     bot.answer_callback_query(call.id)
 
 
