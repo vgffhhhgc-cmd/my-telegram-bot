@@ -691,6 +691,84 @@ def api_get_rewound_candidate(uid):
     })
 
 
+@app.get('/api/vibe/incognito')
+def api_get_incognito_vibe():
+    uid = request.args.get('uid', type=int)
+    sender_id = request.args.get('sender_id', type=int)
+    if not uid or not sender_id:
+        return jsonify({"error": "uid and sender_id required"}), 400
+
+    touch_activity(uid)
+    sender_user = get_user(sender_id)
+    sender_data = (sender_user or {}).get("profile")
+    if not sender_data:
+        return jsonify({"error": "Этот пользователь уже удалил анкету"}), 404
+
+    photo_url = None
+    if sender_data.get("photo"):
+        try:
+            if str(sender_data["photo"]).startswith("http"):
+                photo_url = sender_data["photo"]
+            else:
+                file_info = bot.get_file(sender_data["photo"])
+                photo_url = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
+        except Exception:
+            pass
+
+    viewer_user = get_user(uid) or {}
+    unlocked = sender_id in viewer_user.get("unlocked_vibes", [])
+
+    if unlocked:
+        return jsonify({
+            "unlocked": True,
+            "sender_id": sender_id,
+            "name": sender_data.get("name"),
+            "age": sender_data.get("age"),
+            "city": sender_data.get("city"),
+            "bio": sender_data.get("bio"),
+            "photo": photo_url,
+            "vibes_list": [{"key": k, "emoji": v[0], "title": v[1]} for k, v in VIBES.items()],
+        })
+
+    return jsonify({
+        "unlocked": False,
+        "sender_id": sender_id,
+        "price": INCOGNITO_UNLOCK_STARS_PRICE,
+        "photo": photo_url,
+        "vibes_list": [{"key": k, "emoji": v[0], "title": v[1]} for k, v in VIBES.items()],
+    })
+
+
+@app.post('/api/vibe/unlock/invoice')
+def api_create_vibe_unlock_invoice():
+    data = request.get_json(silent=True) or {}
+    try:
+        uid = int(data.get("uid"))
+        sender_id = int(data.get("sender_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "uid and sender_id must be integers"}), 400
+
+    sender_data = get_profile(sender_id)
+    if not sender_data:
+        return jsonify({"error": "Анкета отправителя удалена"}), 404
+
+    payload = f"unlock_vibe:{uid}:{sender_id}"
+    prices = [types.LabeledPrice(label="Открыть инкогнито-анкету", amount=INCOGNITO_UNLOCK_STARS_PRICE)]
+
+    try:
+        invoice_link = bot.create_invoice_link(
+            title="Открыть инкогнито",
+            description="Показать фото без блюра и данные отправителя",
+            payload=payload,
+            provider_token="",
+            currency="XTR",
+            prices=prices,
+        )
+        return jsonify({"ok": True, "invoice_link": invoice_link, "price": INCOGNITO_UNLOCK_STARS_PRICE})
+    except Exception as e:
+        return jsonify({"error": f"Не удалось создать счёт: {e}"}), 500
+
+
 def _fetch_photo_bytes(photo_val):
     if not photo_val:
         return None
