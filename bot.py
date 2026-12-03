@@ -40,6 +40,10 @@ def api_get_chat_messages():
         return jsonify({"error": "uid and peer_id required"}), 400
 
     pair_key = _chat_pair_key(uid, peer_id)
+    chat_messages_col.update_many(
+        {"pair_key": pair_key, "peer_id": uid, "read": {"$ne": True}},
+        {"$set": {"read": True}}
+    )
     docs = list(chat_messages_col.find({"pair_key": pair_key}).sort("ts", 1))
     formatted = [
         {
@@ -75,6 +79,7 @@ def api_send_chat_message():
         "peer_name": peer_name,
         "peer_photo": peer_photo,
         "ts": ts_now,
+        "read": False,
     })
     return jsonify({"ok": True})
 
@@ -86,6 +91,8 @@ def api_get_chat_threads(uid):
         chat_messages_col.find({"$or": [{"sender_id": uid_str}, {"peer_id": uid_str}]}).sort("ts", 1)
     )
     threads_map = {}
+    total_unread = 0
+
     for d in docs:
         s_id = str(d.get("sender_id", ""))
         p_id = str(d.get("peer_id", ""))
@@ -98,6 +105,7 @@ def api_get_chat_threads(uid):
             "name": f"Собеседник #{other_id}",
             "photo": "",
             "lastMessage": "",
+            "unreadCount": 0,
         })
 
         if s_id == uid_str:
@@ -108,11 +116,17 @@ def api_get_chat_threads(uid):
         else:
             if d.get("sender_name"):
                 existing["name"] = d["sender_name"]
+            if not d.get("read"):
+                existing["unreadCount"] += 1
+                total_unread += 1
 
         existing["lastMessage"] = d.get("text", "")
         threads_map[other_id] = existing
 
-    return jsonify({"threads": list(threads_map.values())})
+    return jsonify({
+        "threads": list(threads_map.values()),
+        "totalUnread": total_unread,
+    })
 
 
 def touch_activity(uid):
@@ -1240,14 +1254,12 @@ def like_pass(call):
         users_col.update_one({"_id": uid}, {"$addToSet": {"seen": target_id, "liked": target_id}})
         target = get_user(target_id)
         
-        # ЕСЛИ ЭТО ВЗАИМНО
         if target and uid in target.get("liked", []):
             bot.send_message(call.message.chat.id, f"🔥 БУМ! У вас взаимная симпатия с {target['profile']['name']}!\nПроверь /matches")
             try:
                 bot.send_message(target_id, f"🔥 У тебя взаимная симпатия с {get_profile(uid)['name']}!\nПроверь /matches")
             except: pass
             
-        # ЕСЛИ НЕ ВЗАИМНО
         else:
             try:
                 bot.send_message(
