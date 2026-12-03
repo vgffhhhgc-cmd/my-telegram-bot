@@ -210,6 +210,82 @@
             background: rgba(156, 143, 150, 0.24);
             border-color: rgba(156, 143, 150, 0.72);
         }
+        .profile-extra-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .profile-action-btn {
+            flex: 1;
+            padding: 10px 10px;
+            border-radius: 13px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            background: rgba(62, 54, 58, 0.78);
+            border: 1px solid rgba(156, 143, 150, 0.48);
+            color: #f3eef1;
+        }
+        .profile-action-btn:active {
+            transform: scale(0.98);
+        }
+        .picker-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.78);
+            z-index: 999;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .picker-modal-card {
+            background: linear-gradient(165deg, rgba(46, 40, 43, 0.98), rgba(20, 17, 19, 0.99));
+            border: 1px solid rgba(156, 143, 150, 0.45);
+            color: #f3eef1;
+            border-radius: 18px;
+            padding: 16px;
+            width: 100%;
+            max-width: 360px;
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.7);
+        }
+        .picker-modal-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+        .picker-modal-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+        .picker-option-btn {
+            padding: 9px 8px;
+            border-radius: 12px;
+            background: rgba(58, 50, 54, 0.85);
+            border: 1px solid rgba(156, 143, 150, 0.38);
+            color: #f3eef1;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+        }
+        .picker-option-btn:active {
+            transform: scale(0.97);
+        }
+        .picker-cancel-btn {
+            margin-top: 12px;
+            width: 100%;
+            padding: 9px;
+            border-radius: 12px;
+            background: rgba(34, 29, 31, 0.92);
+            border: 1px solid rgba(156, 143, 150, 0.35);
+            color: #e3dbe0;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+        }
         .rewind-btn {
             width: 100%;
             margin-top: 10px;
@@ -558,6 +634,14 @@
         <div class="loading">Загрузка личного дела...</div>
     </div>
 
+    <div id="profile-picker-modal" class="picker-modal-backdrop">
+        <div class="picker-modal-card">
+            <div id="profile-picker-title" class="picker-modal-title"></div>
+            <div id="profile-picker-grid" class="picker-modal-grid"></div>
+            <button type="button" class="picker-cancel-btn" onclick="closeProfilePicker()">Отмена</button>
+        </div>
+    </div>
+
     <div id="bottom-nav" class="bottom-nav" style="display: none;">
         <button id="nav-vizitka" class="nav-btn active" onclick="switchTab('vizitka')">🪪 Визитка</button>
         <button id="nav-matches" class="nav-btn" onclick="switchTab('matches')">🔥 Мэтчи</button>
@@ -579,6 +663,8 @@
         const isOwnProfile = Boolean(uid) && (!viewerId || String(viewerId) === String(uid));
 
         let profileData = null;
+        let currentDisplayedUid = uid;
+        let currentDisplayedData = null;
         let matchesLoaded = false;
         let matchesList = [];
         let slowHintTimer = null;
@@ -603,7 +689,127 @@
             "friendship": "Только дружба"
         };
 
+        const BOT_VIBES = [
+            ["ziovok", "🥱", "ЗЕВОК"],
+            ["chmok", "💋", "ЧМОК"],
+            ["za_tebya", "🍷", "ЗА ТЕБЯ"],
+            ["aplodismenty", "🤡", "АПЛОДИСМЕНТЫ"],
+            ["fin_pomosch", "💸", "ФИНАНСОВАЯ ПОМОЩЬ"],
+            ["ogon", "🔥", "ОГОНЬ"],
+            ["guba", "👄", "ГУБА НЕ ДУРА"],
+            ["psiho", "🥴", "ПСИХОЛОГИЧЕСКИЙ УЩЕРБ"],
+            ["huili", "🤷‍♂", "НУ И ХУЛИ"]
+        ];
+
+        const BOT_FLAGS = [
+            ["freak", "🤡", "ФРИК"],
+            ["prostophilya", "🤓", "ПРОСТОФИЛЯ"],
+            ["fufel", "💦", "ФУФЕЛ"],
+            ["ochkoshnik", "😰", "ОЧКОШНИК"],
+            ["drocher", "👹", "ДРОЧЕР"],
+            ["inet_hero", "🌐", "ИНЕТ ГЕРОЙ"]
+        ];
+
         const PSYCHO_FRAME_SVG = ``;
+
+        function getActorUid() {
+            return Number(viewerId || uid || 0);
+        }
+
+        function openProfilePicker(mode) {
+            const senderId = getActorUid();
+            const targetId = Number(currentDisplayedUid || 0);
+            if (!senderId || !targetId || String(senderId) === String(targetId)) return;
+
+            const modal = document.getElementById('profile-picker-modal');
+            const title = document.getElementById('profile-picker-title');
+            const grid = document.getElementById('profile-picker-grid');
+            if (!modal || !title || !grid) return;
+
+            grid.innerHTML = '';
+            if (mode === 'vibe') {
+                title.textContent = '🎁 Выбери вайб';
+                BOT_VIBES.forEach(([key, emoji, label]) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'picker-option-btn';
+                    btn.textContent = `${emoji} ${label}`;
+                    btn.onclick = () => submitProfileVibe(senderId, targetId, key);
+                    grid.appendChild(btn);
+                });
+            } else {
+                title.textContent = '⚫ Выбери метку';
+                BOT_FLAGS.forEach(([key, emoji, label]) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'picker-option-btn';
+                    btn.textContent = `${emoji} ${label}`;
+                    btn.onclick = () => submitProfileFlag(senderId, targetId, key);
+                    grid.appendChild(btn);
+                });
+            }
+            modal.style.display = 'flex';
+        }
+
+        function closeProfilePicker() {
+            const modal = document.getElementById('profile-picker-modal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        function submitProfileVibe(senderId, targetId, vibeKey) {
+            fetch('/api/feed/vibe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    uid: Number(senderId),
+                    target_id: Number(targetId),
+                    vibe_key: vibeKey
+                })
+            })
+            .then(res => res.json().then(data => ({ ok: res.ok, data })))
+            .then(({ ok, data }) => {
+                closeProfilePicker();
+                if (!ok) {
+                    Telegram.WebApp.showAlert(data.error || 'Не удалось отправить вайб');
+                    return;
+                }
+                Telegram.WebApp.showAlert(data.message || 'Знак отправлен. Жди реакции 🤫');
+            })
+            .catch(() => {
+                closeProfilePicker();
+                Telegram.WebApp.showAlert('Ошибка соединения при отправке вайба');
+            });
+        }
+
+        function submitProfileFlag(senderId, targetId, flagKey) {
+            fetch('/api/feed/flag', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    uid: Number(senderId),
+                    target_id: Number(targetId),
+                    flag_key: flagKey
+                })
+            })
+            .then(res => res.json().then(data => ({ ok: res.ok, data })))
+            .then(({ ok, data }) => {
+                closeProfilePicker();
+                if (!ok) {
+                    Telegram.WebApp.showAlert(data.error || 'Не удалось поставить метку');
+                    return;
+                }
+                if (currentDisplayedData) {
+                    currentDisplayedData.already_flagged = true;
+                }
+                const flagBtn = document.getElementById('btn-prof-flag');
+                if (flagBtn) flagBtn.style.display = 'none';
+                Telegram.WebApp.showAlert(data.message || 'Метка прилетела.');
+            })
+            .catch(() => {
+                closeProfilePicker();
+                Telegram.WebApp.showAlert('Ошибка соединения при установке метки');
+            });
+        }
 
         function isValidPhotoUrl(url) {
             if (!url || typeof url !== 'string') return false;
@@ -781,10 +987,24 @@
             });
         }
 
-        function renderVizitka(data) {
+        function renderVizitka(data, targetUid = uid) {
             stopChatPolling();
             setChatScreenMode(false);
             setActiveNav('vizitka');
+            currentDisplayedUid = targetUid;
+            currentDisplayedData = data;
+
+            const showPeerActions = Boolean(targetUid) && (!viewerId || String(viewerId) !== String(targetUid));
+            const flagBtnHTML = data.already_flagged
+                ? ''
+                : `<button type="button" id="btn-prof-flag" class="profile-action-btn" onclick="openProfilePicker('flag')">⚫ Кинуть метку</button>`;
+            const peerActionsHTML = showPeerActions
+                ? `<div class="profile-extra-actions">
+                        <button type="button" id="btn-prof-vibe" class="profile-action-btn" onclick="openProfilePicker('vibe')">🎁 Отправить вайб</button>
+                        ${flagBtnHTML}
+                   </div>`
+                : '';
+
             let filled = 0;
             if (data.name) filled++;
             if (data.age) filled++;
@@ -858,6 +1078,8 @@
 
                         <div class="bio">${data.bio ? data.bio : 'Пользователь еще ничего о себе не написал.'}</div>
 
+                        ${peerActionsHTML}
+
                         <div class="extra-block">
                             <span class="extra-title">👁 Уникальных глаз: ${uniqueViewers}</span>
                             <span class="extra-list">🕒 ${activityStatus}</span>
@@ -922,7 +1144,7 @@
                 });
         }
 
-                function buyRewindWithStars() {
+        function buyRewindWithStars() {
             if (rewindPaying || !canRewind) return;
             rewindPaying = true;
             renderSwipeCard();
@@ -1081,467 +1303,4 @@
             `;
         }
 
-        function openChatFromMatch(peerId, peerName, peerPhoto) {
-            lastMatchNotice = null;
-            ensureThread(peerId, peerName || `Собеседник #${peerId}`, peerPhoto || '');
-            openChatRoom(peerId);
-        }
-
-        function sendSwipeAction(action) {
-            if (feedSending || !feedQueue.length) return;
-            const current = feedQueue[0];
-            feedSending = true;
-
-            fetch('/api/feed/action', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    uid: Number(uid),
-                    target_id: Number(current.id),
-                    action: action
-                })
-            })
-            .then(res => res.json())
-            .then(resData => {
-                feedQueue.shift();
-                matchesLoaded = false;
-                if (action === 'pass') {
-                    canRewind = true;
-                }
-                if (action === 'like' && resData && resData.matched) {
-                    lastMatchNotice = {
-                        id: current.id,
-                        name: resData.target_name || current.name,
-                        photo: current.photo || ''
-                    };
-                }
-                feedSending = false;
-                renderSwipeCard();
-            })
-            .catch(() => {
-                feedSending = false;
-                renderSwipeCard();
-            });
-        }
-
-        function paintChatsList() {
-            const store = loadChatsStore();
-            const threads = Object.values(store);
-
-            let listHTML = `<div class="empty-text">Чатов пока нет. Напиши кому-нибудь из мэтчей — и диалог сохранится здесь.</div>`;
-            if (threads.length > 0) {
-                listHTML = threads.map(t => {
-                    const pKey = String(t.peerId);
-                    const hasPhoto = isValidPhotoUrl(t.photo) && !brokenPhotoIds.has(pKey);
-                    if (!hasPhoto) {
-                        refreshPeerPhoto(pKey);
-                    }
-                    const lastMsg = t.lastMessage || (t.messages && t.messages.length ? t.messages[t.messages.length - 1].text : 'Диалог открыт');
-                    const unreadBadge = t.unreadCount > 0 ? `<span class="unread-pill">+${t.unreadCount}</span>` : '';
-                    return `
-                        <div class="match-card" onclick="openChatRoom('${pKey}')">
-                            ${hasPhoto ? `<img src="${t.photo}" class="match-avatar" onerror="handleAvatarError(this, '${pKey}')">` : `<div class="match-avatar"></div>`}
-                            <div class="match-meta">
-                                <div class="match-name-row">
-                                    <div class="match-name">${t.name}</div>
-                                    ${unreadBadge}
-                                </div>
-                                <div class="match-sub">${lastMsg}</div>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-            }
-
-            const box = document.getElementById('chats-list-box');
-            if (box) box.innerHTML = listHTML;
-        }
-
-        function syncThreadsFromServer() {
-            const owner = getOwnerId();
-            fetch(`/api/chat/threads/${owner}`)
-                .then(res => res.ok ? res.json() : null)
-                .then(data => {
-                    if (!data || !Array.isArray(data.threads)) return;
-                    const store = loadChatsStore();
-                    for (const k of Object.keys(store)) {
-                        store[k].unreadCount = 0;
-                    }
-                    for (const srvThread of data.threads) {
-                        const pId = String(srvThread.peerId);
-                        const srvPhoto = isValidPhotoUrl(srvThread.photo) ? srvThread.photo : '';
-                        if (!store[pId]) {
-                            store[pId] = {
-                                peerId: pId,
-                                name: srvThread.name || `Собеседник #${pId}`,
-                                photo: srvPhoto,
-                                messages: [],
-                                unreadCount: srvThread.unreadCount || 0
-                            };
-                        } else {
-                            if (srvThread.name) store[pId].name = srvThread.name;
-                            if (srvPhoto) {
-                                brokenPhotoIds.delete(pId);
-                                store[pId].photo = srvPhoto;
-                            }
-                            store[pId].unreadCount = srvThread.unreadCount || 0;
-                        }
-                        if (srvThread.lastMessage) {
-                            store[pId].lastMessage = srvThread.lastMessage;
-                        }
-                    }
-                    totalUnreadCount = typeof data.totalUnread === 'number'
-                        ? data.totalUnread
-                        : Object.values(store).reduce((acc, item) => acc + (item.unreadCount || 0), 0);
-                    saveChatsStore(store);
-                    updateUnreadBadges();
-                    paintChatsList();
-                })
-                .catch(() => {});
-        }
-
-        function renderChatsList() {
-            stopChatPolling();
-            setChatScreenMode(false);
-            setActiveNav('chats');
-
-            document.getElementById('app').innerHTML = `
-                <div class="card">
-                    <div class="content">
-                        <div class="chat-header-bar">
-                            <div class="chat-peer-title">💬 ТВОИ ЧАТЫ</div>
-                            <button type="button" class="small-back-btn" onclick="renderVizitka(profileData)">⬅️ Профиль</button>
-                        </div>
-                        <div id="chats-list-box" class="extra-block"></div>
-                    </div>
-                </div>
-
-                <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
-            `;
-
-            paintChatsList();
-            syncThreadsFromServer();
-        }
-
-        function paintMessagesBox(peerId) {
-            const store = loadChatsStore();
-            const thread = store[String(peerId)];
-            if (!thread) return;
-
-            const box = document.getElementById('messages-box');
-            if (!box) return;
-
-            const shouldScroll = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
-            box.innerHTML = thread.messages && thread.messages.length
-                ? thread.messages.map(m => `<div class="msg-bubble ${m.from === 'me' ? 'msg-me' : 'msg-them'}">${m.text}</div>`).join('')
-                : `<div class="empty-text">Напиши первое сообщение. Хочешь — скинь свой @username сама.</div>`;
-
-            if (shouldScroll || (thread.messages && thread.messages.length <= 1)) {
-                box.scrollTop = box.scrollHeight;
-            }
-        }
-
-        function fetchMessagesFromServer(peerId) {
-            const owner = getOwnerId();
-            fetch(`/api/chat/messages?uid=${encodeURIComponent(owner)}&peer_id=${encodeURIComponent(peerId)}`)
-                .then(res => res.ok ? res.json() : null)
-                .then(data => {
-                    if (!data || !Array.isArray(data.messages)) return;
-                    const store = loadChatsStore();
-                    const key = String(peerId);
-                    if (!store[key]) return;
-                    store[key].messages = data.messages;
-                    if (store[key].unreadCount) {
-                        totalUnreadCount = Math.max(0, totalUnreadCount - store[key].unreadCount);
-                        store[key].unreadCount = 0;
-                        updateUnreadBadges();
-                    }
-                    if (data.messages.length > 0) {
-                        store[key].lastMessage = data.messages[data.messages.length - 1].text;
-                    }
-                    saveChatsStore(store);
-                    paintMessagesBox(key);
-                })
-                .catch(() => {});
-        }
-
-        function openChatRoom(peerId) {
-            stopChatPolling();
-            const store = loadChatsStore();
-            const thread = store[String(peerId)];
-            if (!thread) {
-                renderChatsList();
-                return;
-            }
-            if (thread.unreadCount) {
-                totalUnreadCount = Math.max(0, totalUnreadCount - thread.unreadCount);
-                thread.unreadCount = 0;
-                saveChatsStore(store);
-                updateUnreadBadges();
-            }
-            activePeer = thread;
-
-            document.getElementById('app').innerHTML = `
-                <div class="card chat-screen-card">
-                    <div class="content">
-                        <div class="chat-header-bar">
-                            <div class="chat-peer-title">💬 ${thread.name}</div>
-                            <button type="button" class="small-back-btn" onclick="renderChatsList()">⬅️ Чаты</button>
-                        </div>
-
-                        <div id="messages-box" class="messages-box"></div>
-
-                        <div class="chat-input-row">
-                            <input id="chat-input" type="text" class="chat-input" placeholder="Написать сообщение..." onfocus="setTimeout(updateViewportLayout, 250)" onkeydown="if(event.key==='Enter') sendChatMessage()">
-                            <button type="button" class="send-btn" onclick="sendChatMessage()">➤</button>
-                        </div>
-                    </div>
-                </div>
-
-                <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
-            `;
-
-            setChatScreenMode(true);
-            paintMessagesBox(peerId);
-            fetchMessagesFromServer(peerId);
-            chatPollTimer = setInterval(() => fetchMessagesFromServer(peerId), 3000);
-        }
-
-        function sendChatMessage() {
-            if (!activePeer) return;
-            const input = document.getElementById('chat-input');
-            if (!input) return;
-            const text = input.value.trim();
-            if (!text) return;
-
-            const key = String(activePeer.peerId);
-            const store = loadChatsStore();
-            if (!store[key]) {
-                store[key] = activePeer;
-            }
-            store[key].messages = store[key].messages || [];
-            store[key].messages.push({
-                from: 'me',
-                text: text,
-                ts: Date.now()
-            });
-            store[key].lastMessage = text;
-            saveChatsStore(store);
-            input.value = '';
-            paintMessagesBox(key);
-
-            fetch('/api/chat/send', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    sender_id: getOwnerId(),
-                    peer_id: key,
-                    text: text,
-                    sender_name: profileData?.name || '',
-                    peer_name: store[key].name || '',
-                    peer_photo: store[key].photo || ''
-                })
-            })
-            .then(() => fetchMessagesFromServer(key))
-            .catch(() => {});
-        }
-
-        function renderReputation(data) {
-            stopChatPolling();
-            setChatScreenMode(false);
-            setActiveNav('reputation');
-            const flags = data.flags || [];
-            const vibes = data.vibes || [];
-
-            let flagsBlock = `<div class="empty-text">Пока никто не повесил ни одной метки.</div>`;
-            if (flags.length > 0) {
-                flagsBlock = flags.map(f => `
-                    <div class="rep-item flag-item">
-                        <div class="rep-head">
-                            <span>${f.emoji} ${f.title}</span>
-                            <span>×${f.count}</span>
-                        </div>
-                        <div class="rep-caption">${f.caption || ''}</div>
-                    </div>
-                `).join('');
-            }
-
-            let vibesBlock = `<div class="empty-text">Вайбов пока не прилетало.</div>`;
-            if (vibes.length > 0) {
-                vibesBlock = vibes.map(v => `
-                    <div class="rep-item vibe-item">
-                        <div class="rep-head">
-                            <span>${v.emoji} ${v.title}</span>
-                            <span>×${v.count}</span>
-                        </div>
-                    </div>
-                `).join('');
-            }
-
-            document.getElementById('app').innerHTML = `
-                <div class="card">
-                    <div class="content">
-                        <h1>ВАЙБЫ И МЕТКИ</h1>
-
-                        <div class="extra-block flag-box">
-                            <span class="extra-title">⚫ Повешенные метки</span>
-                            ${flagsBlock}
-                        </div>
-
-                        <div class="extra-block vibe-box">
-                            <span class="extra-title">🎁 Полученные вайбы</span>
-                            ${vibesBlock}
-                        </div>
-                    </div>
-                </div>
-
-                <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
-            `;
-        }
-
-        function renderMatchesList() {
-            stopChatPolling();
-            setChatScreenMode(false);
-            setActiveNav('matches');
-            let listHTML = `<div class="empty-text">Взаимных симпатий пока нет.</div>`;
-            if (matchesList.length > 0) {
-                listHTML = matchesList.map(m => `
-                    <div class="match-card" onclick="openMatchProfile(${m.id})">
-                        ${m.photo ? `<img src="${m.photo}" class="match-avatar" onerror="this.onerror=null;this.removeAttribute('src');this.style.display='none';">` : `<div class="match-avatar"></div>`}
-                        <div class="match-meta">
-                            <div class="match-name">${m.name || 'Без имени'}, ${m.age || '—'}${m.is_fake ? `<span class="fake-tag">фейк</span>` : ''}</div>
-                            <div class="match-sub">📍 ${m.city || 'Город не указан'}</div>
-                        </div>
-                    </div>
-                `).join('');
-            }
-
-            document.getElementById('app').innerHTML = `
-                <div class="card">
-                    <div class="content">
-                        <h1>🔥 МЭТЧИ</h1>
-                        <div class="extra-block">
-                            <span class="extra-title">🔥 Взаимные симпатии (${matchesList.length})</span>
-                            ${listHTML}
-                        </div>
-                    </div>
-                </div>
-
-                <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
-            `;
-        }
-
-        function openMatchProfile(targetUid) {
-            stopChatPolling();
-            setChatScreenMode(false);
-            document.getElementById('bottom-nav').style.display = 'none';
-            document.getElementById('app').innerHTML = `<div class="loading">Загрузка личного дела...</div>`;
-            fetch(`/api/profile/${targetUid}?viewer_id=${viewerId}`)
-                .then(res => res.json())
-                .then(targetData => {
-                    if (targetData.error) {
-                        document.getElementById('app').innerHTML = `<div class="loading">${targetData.error}</div>`;
-                        return;
-                    }
-                    renderVizitka(targetData);
-                    const backBtn = document.createElement('button');
-                    backBtn.className = 'close-btn';
-                    backBtn.style.marginTop = '10px';
-                    backBtn.textContent = '⬅️ Назад к мэтчам';
-                    backBtn.onclick = () => {
-                        document.getElementById('bottom-nav').style.display = 'flex';
-                        switchTab('matches');
-                    };
-                    document.getElementById('app').appendChild(backBtn);
-                })
-                .catch(() => {
-                    document.getElementById('app').innerHTML = `<div class="loading">Ошибка при загрузке данных.</div>`;
-                });
-        }
-
-        function switchTab(tabName) {
-            if (!profileData) return;
-            setActiveNav(tabName);
-
-            if (tabName === 'vizitka') {
-                renderVizitka(profileData);
-            } else if (tabName === 'chats') {
-                renderChatsList();
-            } else if (tabName === 'reputation') {
-                renderReputation(profileData);
-            } else if (tabName === 'matches') {
-                if (matchesLoaded) {
-                    renderMatchesList();
-                } else {
-                    document.getElementById('app').innerHTML = `<div class="loading">Загрузка мэтчей...</div>`;
-                    fetch(`/api/matches/${uid}`)
-                        .then(res => res.json())
-                        .then(resData => {
-                            matchesList = resData.matches || [];
-                            matchesLoaded = true;
-                            renderMatchesList();
-                        })
-                        .catch(() => {
-                            document.getElementById('app').innerHTML = `<div class="loading">Ошибка при загрузке мэтчей.</div>`;
-                        });
-                }
-            }
-        }
-
-        function loadProfile() {
-            if (!uid) {
-                document.getElementById('app').innerHTML = '<div class="loading">Ошибка: ID не найден.</div>';
-                return;
-            }
-
-            document.getElementById('app').innerHTML = '<div class="loading">Загрузка личного дела...</div>';
-            clearTimeout(slowHintTimer);
-            slowHintTimer = setTimeout(() => {
-                showLoadError('Сервер долго отвечает...');
-            }, 8000);
-
-            fetch(`/api/profile/${uid}?viewer_id=${viewerId}`)
-                .then(response => response.json())
-                .then(data => {
-                    clearTimeout(slowHintTimer);
-                    if (data.error) {
-                        showLoadError(data.error);
-                        return;
-                    }
-                    profileData = data;
-                    if (isOwnProfile) {
-                        document.getElementById('bottom-nav').style.display = 'flex';
-                        syncThreadsFromServer();
-                    }
-
-                    if (chatPeerIdParam) {
-                        ensureThread(
-                            chatPeerIdParam,
-                            chatPeerNameParam ? decodeURIComponent(chatPeerNameParam) : `Собеседник #${chatPeerIdParam}`,
-                            chatPeerPhotoParam ? decodeURIComponent(chatPeerPhotoParam) : ''
-                        );
-                        openChatRoom(chatPeerIdParam);
-                        return;
-                    }
-
-                    if (initialTab === 'feed') {
-                        openSwipeFeed();
-                    } else if (initialTab === 'chats') {
-                        renderChatsList();
-                    } else if (initialTab === 'matches') {
-                        switchTab('matches');
-                    } else if (initialTab === 'reputation') {
-                        switchTab('reputation');
-                    } else {
-                        renderVizitka(data);
-                    }
-                })
-                .catch(() => {
-                    showLoadError('Не удалось догрузить дело.');
-                });
-        }
-
-        loadProfile();
-    </script>
-</body>
-    </html>
+        function openChatFromMatch(
