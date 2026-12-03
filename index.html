@@ -575,6 +575,8 @@
         let feedLoaded = false;
         let feedSending = false;
         let lastMatchNotice = null;
+        const brokenPhotoIds = new Set();
+        const refreshedPhotoIds = new Set();
 
         const MOODS = {
             "free": "Свободен(на)",
@@ -584,6 +586,50 @@
         };
 
         const PSYCHO_FRAME_SVG = ``;
+
+        function isValidPhotoUrl(url) {
+            if (!url || typeof url !== 'string') return false;
+            const trimmed = url.trim();
+            return trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('data:image/');
+        }
+
+        function handleAvatarError(imgEl, peerId) {
+            if (!imgEl) return;
+            imgEl.onerror = null;
+            if (peerId) {
+                brokenPhotoIds.add(String(peerId));
+                const store = loadChatsStore();
+                if (store[String(peerId)]) {
+                    store[String(peerId)].photo = '';
+                    saveChatsStore(store);
+                }
+            }
+            imgEl.removeAttribute('src');
+            imgEl.style.display = 'none';
+            if (peerId) {
+                refreshPeerPhoto(peerId);
+            }
+        }
+
+        function refreshPeerPhoto(peerId) {
+            const key = String(peerId);
+            if (!key || refreshedPhotoIds.has(key)) return;
+            refreshedPhotoIds.add(key);
+
+            fetch(`/api/profile/${encodeURIComponent(key)}?viewer_id=${encodeURIComponent(viewerId || 0)}`)
+                .then(res => res.ok ? res.json() : null)
+                .then(pData => {
+                    if (!pData || !isValidPhotoUrl(pData.photo)) return;
+                    brokenPhotoIds.delete(key);
+                    const store = loadChatsStore();
+                    if (!store[key]) return;
+                    store[key].photo = pData.photo;
+                    if (pData.name) store[key].name = pData.name;
+                    saveChatsStore(store);
+                    paintChatsList();
+                })
+                .catch(() => {});
+        }
 
         function updateUnreadBadges() {
             const navChatsBtn = document.getElementById('nav-chats');
@@ -651,14 +697,15 @@
                 try {
                     const part = JSON.parse(localStorage.getItem(k) || '{}');
                     for (const [peerKey, thread] of Object.entries(part)) {
+                        const cleanPhoto = isValidPhotoUrl(thread.photo) ? thread.photo : '';
                         if (!merged[peerKey]) {
-                            merged[peerKey] = thread;
+                            merged[peerKey] = { ...thread, photo: cleanPhoto };
                         } else {
                             const existingMsgs = merged[peerKey].messages || [];
                             const incomingMsgs = thread.messages || [];
                             merged[peerKey].messages = existingMsgs.length >= incomingMsgs.length ? existingMsgs : incomingMsgs;
                             if (thread.name) merged[peerKey].name = thread.name;
-                            if (thread.photo) merged[peerKey].photo = thread.photo;
+                            if (cleanPhoto) merged[peerKey].photo = cleanPhoto;
                             if (typeof thread.unreadCount === 'number') merged[peerKey].unreadCount = thread.unreadCount;
                         }
                     }
@@ -675,18 +722,22 @@
 
         function ensureThread(peerId, peerName, peerPhoto) {
             const key = String(peerId);
+            const cleanPhoto = isValidPhotoUrl(peerPhoto) ? peerPhoto : '';
             const store = loadChatsStore();
             if (!store[key]) {
                 store[key] = {
                     peerId: key,
                     name: peerName || `Собеседник #${key}`,
-                    photo: peerPhoto || '',
+                    photo: cleanPhoto,
                     messages: [],
                     unreadCount: 0
                 };
             } else {
                 if (peerName) store[key].name = peerName;
-                if (peerPhoto) store[key].photo = peerPhoto;
+                if (cleanPhoto) {
+                    brokenPhotoIds.delete(key);
+                    store[key].photo = cleanPhoto;
+                }
             }
             saveChatsStore(store);
             return store[key];
@@ -978,11 +1029,16 @@
             let listHTML = `<div class="empty-text">Чатов пока нет. Напиши кому-нибудь из мэтчей — и диалог сохранится здесь.</div>`;
             if (threads.length > 0) {
                 listHTML = threads.map(t => {
+                    const pKey = String(t.peerId);
+                    const hasPhoto = isValidPhotoUrl(t.photo) && !brokenPhotoIds.has(pKey);
+                    if (!hasPhoto) {
+                        refreshPeerPhoto(pKey);
+                    }
                     const lastMsg = t.lastMessage || (t.messages && t.messages.length ? t.messages[t.messages.length - 1].text : 'Диалог открыт');
                     const unreadBadge = t.unreadCount > 0 ? `<span class="unread-pill">+${t.unreadCount}</span>` : '';
                     return `
-                        <div class="match-card" onclick="openChatRoom('${t.peerId}')">
-                            ${t.photo ? `<img src="${t.photo}" class="match-avatar">` : `<div class="match-avatar"></div>`}
+                        <div class="match-card" onclick="openChatRoom('${pKey}')">
+                            ${hasPhoto ? `<img src="${t.photo}" class="match-avatar" onerror="handleAvatarError(this, '${pKey}')">` : `<div class="match-avatar"></div>`}
                             <div class="match-meta">
                                 <div class="match-name-row">
                                     <div class="match-name">${t.name}</div>
@@ -1011,17 +1067,21 @@
                     }
                     for (const srvThread of data.threads) {
                         const pId = String(srvThread.peerId);
+                        const srvPhoto = isValidPhotoUrl(srvThread.photo) ? srvThread.photo : '';
                         if (!store[pId]) {
                             store[pId] = {
                                 peerId: pId,
                                 name: srvThread.name || `Собеседник #${pId}`,
-                                photo: srvThread.photo || '',
+                                photo: srvPhoto,
                                 messages: [],
                                 unreadCount: srvThread.unreadCount || 0
                             };
                         } else {
                             if (srvThread.name) store[pId].name = srvThread.name;
-                            if (srvThread.photo) store[pId].photo = srvThread.photo;
+                            if (srvPhoto) {
+                                brokenPhotoIds.delete(pId);
+                                store[pId].photo = srvPhoto;
+                            }
                             store[pId].unreadCount = srvThread.unreadCount || 0;
                         }
                         if (srvThread.lastMessage) {
@@ -1245,7 +1305,7 @@
             if (matchesList.length > 0) {
                 listHTML = matchesList.map(m => `
                     <div class="match-card" onclick="openMatchProfile(${m.id})">
-                        ${m.photo ? `<img src="${m.photo}" class="match-avatar">` : `<div class="match-avatar"></div>`}
+                        ${m.photo ? `<img src="${m.photo}" class="match-avatar" onerror="this.onerror=null;this.removeAttribute('src');this.style.display='none';">` : `<div class="match-avatar"></div>`}
                         <div class="match-meta">
                             <div class="match-name">${m.name || 'Без имени'}, ${m.age || '—'}${m.is_fake ? `<span class="fake-tag">фейк</span>` : ''}</div>
                             <div class="match-sub">📍 ${m.city || 'Город не указан'}</div>
@@ -1382,4 +1442,4 @@
         loadProfile();
     </script>
 </body>
-</html>
+    </html>
