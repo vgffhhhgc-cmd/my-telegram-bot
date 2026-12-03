@@ -11,6 +11,7 @@ TOKEN = os.environ.get("BOT_TOKEN")
 MONGO_URI = os.environ.get("MONGO_URI")
 
 WEBAPP_URL = "https://my-telegram-bot-xso1.onrender.com"
+REWIND_STARS_PRICE = 10
 
 if not TOKEN or not MONGO_URI:
     raise SystemExit(1)
@@ -30,6 +31,36 @@ chat_messages_col = db["chat_messages"]
 def _chat_pair_key(uid1, uid2):
     a, b = sorted([str(uid1), str(uid2)])
     return f"{a}:{b}"
+
+
+def build_candidate_payload(cand):
+    c_prof = cand.get("profile", {})
+    photo_url = None
+    if c_prof.get("photo"):
+        try:
+            if str(c_prof["photo"]).startswith("http"):
+                photo_url = c_prof["photo"]
+            else:
+                file_info = bot.get_file(c_prof["photo"])
+                photo_url = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
+        except Exception:
+            pass
+
+    return {
+        "id": cand["_id"],
+        "name": c_prof.get("name"),
+        "age": c_prof.get("age"),
+        "gender": c_prof.get("gender"),
+        "city": c_prof.get("city"),
+        "bio": c_prof.get("bio"),
+        "photo": photo_url,
+        "mood": c_prof.get("mood"),
+        "purpose": PURPOSES.get(c_prof.get("purpose"), c_prof.get("purpose")) if c_prof.get("purpose") else None,
+        "interests": [INTERESTS.get(i, i) for i in c_prof.get("interests", [])],
+        "character": [CHARACTERS.get(c, c) for c in c_prof.get("character", [])],
+        "activity_status": format_activity_status(cand.get("last_seen")),
+        "unique_viewers": get_unique_viewers_count(cand),
+    }
 
 
 @app.get("/api/chat/messages")
@@ -420,38 +451,20 @@ def api_get_feed(uid):
         scored.append((score, cand))
 
     scored.sort(key=lambda x: x[0], reverse=True)
+    feed_items = [build_candidate_payload(cand) for _, cand in scored]
 
-    feed_items = []
-    for _, cand in scored:
-        c_prof = cand.get("profile", {})
-        photo_url = None
-        if c_prof.get("photo"):
-            try:
-                if str(c_prof["photo"]).startswith("http"):
-                    photo_url = c_prof["photo"]
-                else:
-                    file_info = bot.get_file(c_prof["photo"])
-                    photo_url = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
-            except Exception:
-                pass
+    last_skipped_id = user.get("last_skipped_id")
+    can_rewind = False
+    if last_skipped_id:
+        last_cand = get_user(last_skipped_id)
+        if last_cand and last_cand.get("profile"):
+            can_rewind = True
 
-        feed_items.append({
-            "id": cand["_id"],
-            "name": c_prof.get("name"),
-            "age": c_prof.get("age"),
-            "gender": c_prof.get("gender"),
-            "city": c_prof.get("city"),
-            "bio": c_prof.get("bio"),
-            "photo": photo_url,
-            "mood": c_prof.get("mood"),
-            "purpose": PURPOSES.get(c_prof.get("purpose"), c_prof.get("purpose")) if c_prof.get("purpose") else None,
-            "interests": [INTERESTS.get(i, i) for i in c_prof.get("interests", [])],
-            "character": [CHARACTERS.get(c, c) for c in c_prof.get("character", [])],
-            "activity_status": format_activity_status(cand.get("last_seen")),
-            "unique_viewers": get_unique_viewers_count(cand),
-        })
-
-    return jsonify({"candidates": feed_items})
+    return jsonify({
+        "candidates": feed_items,
+        "can_rewind": can_rewind,
+        "rewind_price": REWIND_STARS_PRICE
+    })
 
 
 @app.post('/api/feed/action')
@@ -476,8 +489,11 @@ def api_feed_action():
         return jsonify({"error": "Профиль не найден"}), 404
 
     if action == "pass":
-        users_col.update_one({"_id": uid}, {"$addToSet": {"seen": target_id}})
-        return jsonify({"ok": True, "matched": False})
+        users_col.update_one(
+            {"_id": uid},
+            {"$addToSet": {"seen": target_id}, "$set": {"last_skipped_id": target_id}}
+        )
+        return jsonify({"ok": True, "matched": False, "can_rewind": True})
 
     users_col.update_one({"_id": uid}, {"$addToSet": {"seen": target_id, "liked": target_id}})
     target = get_user(target_id)
@@ -508,6 +524,113 @@ def api_feed_action():
             pass
 
     return jsonify({"ok": True, "matched": matched, "target_name": target_name})
+
+
+@app.post('/api/feed/rewind/invoice')
+def api_create_rewind_invoice():
+    data = request.get_json(silent=True) or {}
+    uid = data.get("uid")
+    try:
+        uid = int(uid)
+    except (TypeError, ValueError):
+        return jsonify({"error": "uid must be integer"}), 400
+
+    user = get_user(uid)
+    if not user or not user.get("profile"):
+        return jsonify({"error": "Профиль не найден"}), 404
+
+    last_skipped_id = user.get("last_skipped_id")
+    if not last_skipped_id:
+        return jsonify({"error": "Нет анкеты для возврата"}), 400
+
+    target = get_user(last_skipped_id)
+    if not target or not target.get("profile"):
+        return jsonify({"error": "Прошлая анкета больше недоступна"}), 404
+
+    target_name = (target.get("profile") or {}).get("name", "кандидата")
+    payload = f"rewind:{uid}:{last_skipped_id}"
+    prices = [types.LabeledPrice(label=f"Возврат анкеты ({target_name})", amount=REWIND_STARS_PRICE)]
+
+    try:
+        invoice_link = bot.create_invoice_link(
+            title="Возврат прошлой анкеты",
+            description=f"Вернуть анкету {target_name} в ленту и отменить пропуск",
+            payload=payload,
+            provider_token="",
+            currency="XTR",
+            prices=prices,
+        )
+        return jsonify({"ok": True, "invoice_link": invoice_link, "price": REWIND_STARS_PRICE})
+    except Exception as e:
+        return jsonify({"error": f"Не удалось создать счёт: {e}"}), 500
+
+
+@app.get('/api/feed/rewind/candidate/<int:uid>')
+def api_get_rewound_candidate(uid):
+    user = get_user(uid)
+    if not user:
+        return jsonify({"error": "Пользователь не найден"}), 404
+
+    rewound_id = user.get("last_rewound_id")
+    if not rewound_id:
+        return jsonify({"candidate": None, "can_rewind": bool(user.get("last_skipped_id"))})
+
+    target = get_user(rewound_id)
+    if not target or not target.get("profile"):
+        return jsonify({"candidate": None, "can_rewind": False})
+
+    return jsonify({
+        "candidate": build_candidate_payload(target),
+        "can_rewind": bool(user.get("last_skipped_id"))
+    })
+
+
+@bot.pre_checkout_query_handler(func=lambda query: True)
+def handle_pre_checkout_query(pre_checkout_query):
+    payload = pre_checkout_query.invoice_payload or ""
+    if payload.startswith("rewind:"):
+        bot.answer_pre_checkout_query(pre_checkout_query.id, ok=True)
+    else:
+        bot.answer_pre_checkout_query(pre_checkout_query.id, ok=False, error_message="Неизвестный платёж")
+
+
+@bot.message_handler(content_types=['successful_payment'])
+def handle_successful_payment(message):
+    sp = message.successful_payment
+    if not sp:
+        return
+    payload = sp.invoice_payload or ""
+    if not payload.startswith("rewind:"):
+        return
+
+    parts = payload.split(":")
+    if len(parts) != 3:
+        return
+
+    try:
+        uid = int(parts[1])
+        target_id = int(parts[2])
+    except ValueError:
+        return
+
+    users_col.update_one(
+        {"_id": uid},
+        {
+            "$pull": {"seen": target_id, "liked": target_id},
+            "$set": {"last_rewound_id": target_id},
+            "$unset": {"last_skipped_id": ""}
+        }
+    )
+    target = get_user(target_id)
+    target_name = (target.get("profile") or {}).get("name", "анкету") if target else "анкету"
+    try:
+        bot.send_message(
+            message.chat.id,
+            f"⭐️ Оплата прошла ({sp.total_amount} звёзд)! Анкета <b>{target_name}</b> возвращена в ленту.",
+            parse_mode="HTML"
+        )
+    except Exception:
+        pass
 
 
 # ================= КОМАНДЫ СТАРТА =================
@@ -588,7 +711,13 @@ def add_fake(message):
     for f in fakes:
         users_col.replace_one({"_id": f["_id"]}, f, upsert=True)
     
-    users_col.update_one({"_id": message.from_user.id}, {"$unset": {"seen": "", "flags_count": "", "received_vibes": "", "viewers": ""}, "$set": {"sent_vibes": [], "liked": []}})
+    users_col.update_one(
+        {"_id": message.from_user.id},
+        {
+            "$unset": {"seen": "", "flags_count": "", "received_vibes": "", "viewers": "", "last_skipped_id": "", "last_rewound_id": ""},
+            "$set": {"sent_vibes": [], "liked": []}
+        }
+    )
     flag_events_col.delete_many({"from_user_id": message.from_user.id})
     
     for f in fakes:
@@ -1248,7 +1377,10 @@ def like_pass(call):
 
 
     if action == "pass":
-        users_col.update_one({"_id": uid}, {"$addToSet": {"seen": target_id}})
+        users_col.update_one(
+            {"_id": uid},
+            {"$addToSet": {"seen": target_id}, "$set": {"last_skipped_id": target_id}}
+        )
         
     elif action == "like":
         users_col.update_one({"_id": uid}, {"$addToSet": {"seen": target_id, "liked": target_id}})
