@@ -922,9 +922,10 @@
                 });
         }
 
-        function buyRewindWithStars() {
+                function buyRewindWithStars() {
             if (rewindPaying || !canRewind) return;
             rewindPaying = true;
+            renderSwipeCard();
 
             fetch('/api/feed/rewind/invoice', {
                 method: 'POST',
@@ -935,32 +936,45 @@
             .then(resData => {
                 if (!resData.ok || !resData.invoice_link) {
                     rewindPaying = false;
+                    renderSwipeCard();
                     Telegram.WebApp.showAlert(resData.error || 'Не удалось создать счёт на оплату звёздами.');
                     return;
                 }
 
-                const applyRewoundCandidate = () => {
+                const pollRewoundCandidate = (attempt = 1) => {
                     fetch(`/api/feed/rewind/candidate/${uid}`)
                         .then(r => r.json())
                         .then(cData => {
-                            rewindPaying = false;
                             if (cData && cData.candidate) {
+                                rewindPaying = false;
                                 feedQueue = feedQueue.filter(item => String(item.id) !== String(cData.candidate.id));
                                 feedQueue.unshift(cData.candidate);
+                                canRewind = Boolean(cData.can_rewind);
+                                renderSwipeCard();
+                                return;
                             }
-                            canRewind = Boolean(cData && cData.can_rewind);
-                            renderSwipeCard();
+                            if (attempt < 5) {
+                                setTimeout(() => pollRewoundCandidate(attempt + 1), 700);
+                            } else {
+                                rewindPaying = false;
+                                canRewind = Boolean(cData && cData.can_rewind);
+                                renderSwipeCard();
+                            }
                         })
                         .catch(() => {
-                            rewindPaying = false;
-                            renderSwipeCard();
+                            if (attempt < 5) {
+                                setTimeout(() => pollRewoundCandidate(attempt + 1), 700);
+                            } else {
+                                rewindPaying = false;
+                                renderSwipeCard();
+                            }
                         });
                 };
 
                 if (typeof Telegram.WebApp.openInvoice === 'function') {
                     Telegram.WebApp.openInvoice(resData.invoice_link, (status) => {
                         if (status === 'paid') {
-                            setTimeout(applyRewoundCandidate, 700);
+                            setTimeout(() => pollRewoundCandidate(1), 500);
                         } else {
                             rewindPaying = false;
                             renderSwipeCard();
@@ -968,11 +982,12 @@
                     });
                 } else {
                     Telegram.WebApp.openLink(resData.invoice_link);
-                    setTimeout(applyRewoundCandidate, 2500);
+                    setTimeout(() => pollRewoundCandidate(1), 1500);
                 }
             })
             .catch(() => {
                 rewindPaying = false;
+                renderSwipeCard();
                 Telegram.WebApp.showAlert('Ошибка соединения при создании счёта.');
             });
         }
