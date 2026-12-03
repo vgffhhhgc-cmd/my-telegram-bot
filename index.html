@@ -289,11 +289,35 @@
             flex: 1;
             min-width: 0;
         }
+        .match-name-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
         .match-name {
             font-size: 15px;
             font-weight: 600;
             color: #f3eef1;
             line-height: 1.25;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .unread-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 20px;
+            height: 20px;
+            padding: 0 6px;
+            border-radius: 10px;
+            background: rgba(156, 143, 150, 0.32);
+            border: 1px solid rgba(156, 143, 150, 0.75);
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 600;
+            flex-shrink: 0;
         }
         .match-sub {
             font-size: 13px;
@@ -486,21 +510,25 @@
             border-top: 1px solid rgba(156, 143, 150, 0.26);
             display: flex;
             justify-content: space-around;
-            padding: 7px 8px 10px 8px;
+            padding: 7px 6px 10px 6px;
+            gap: 4px;
             z-index: 100;
         }
         .nav-btn {
             flex: 1;
-            max-width: 136px;
+            max-width: 106px;
             background: transparent;
             border: 1px solid transparent;
             color: #9e9198;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 500;
             line-height: 1.2;
-            padding: 7px 5px;
+            padding: 7px 4px;
             border-radius: 11px;
             cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .nav-btn.active {
             background: rgba(156, 143, 150, 0.2);
@@ -518,7 +546,8 @@
     <div id="bottom-nav" class="bottom-nav" style="display: none;">
         <button id="nav-vizitka" class="nav-btn active" onclick="switchTab('vizitka')">🪪 Визитка</button>
         <button id="nav-matches" class="nav-btn" onclick="switchTab('matches')">🔥 Мэтчи</button>
-        <button id="nav-reputation" class="nav-btn" onclick="switchTab('reputation')">🎭 Вайбы и метки</button>
+        <button id="nav-chats" class="nav-btn" onclick="switchTab('chats')">💬 Чаты</button>
+        <button id="nav-reputation" class="nav-btn" onclick="switchTab('reputation')">🎭 Вайбы</button>
     </div>
 
     <script>
@@ -540,6 +569,7 @@
         let slowHintTimer = null;
         let activePeer = null;
         let chatPollTimer = null;
+        let totalUnreadCount = 0;
 
         let feedQueue = [];
         let feedLoaded = false;
@@ -554,6 +584,21 @@
         };
 
         const PSYCHO_FRAME_SVG = ``;
+
+        function updateUnreadBadges() {
+            const navChatsBtn = document.getElementById('nav-chats');
+            if (navChatsBtn) {
+                navChatsBtn.textContent = totalUnreadCount > 0 ? `💬 Чаты (${totalUnreadCount})` : '💬 Чаты';
+            }
+            const topChatsBtn = document.getElementById('top-chats-btn');
+            if (topChatsBtn) {
+                const store = loadChatsStore();
+                const countText = totalUnreadCount > 0
+                    ? `(${totalUnreadCount} нов.)`
+                    : (Object.keys(store).length ? `(${Object.keys(store).length})` : '');
+                topChatsBtn.textContent = `💬 Чаты ${countText}`.trim();
+            }
+        }
 
         function setChatScreenMode(enabled) {
             document.body.classList.toggle('chat-mode', enabled);
@@ -614,6 +659,7 @@
                             merged[peerKey].messages = existingMsgs.length >= incomingMsgs.length ? existingMsgs : incomingMsgs;
                             if (thread.name) merged[peerKey].name = thread.name;
                             if (thread.photo) merged[peerKey].photo = thread.photo;
+                            if (typeof thread.unreadCount === 'number') merged[peerKey].unreadCount = thread.unreadCount;
                         }
                     }
                 } catch {}
@@ -635,7 +681,8 @@
                     peerId: key,
                     name: peerName || `Собеседник #${key}`,
                     photo: peerPhoto || '',
-                    messages: []
+                    messages: [],
+                    unreadCount: 0
                 };
             } else {
                 if (peerName) store[key].name = peerName;
@@ -657,7 +704,7 @@
         }
 
         function setActiveNav(tabName) {
-            ['vizitka', 'matches', 'reputation'].forEach(name => {
+            ['vizitka', 'matches', 'chats', 'reputation'].forEach(name => {
                 const btn = document.getElementById(`nav-${name}`);
                 if (btn) {
                     btn.classList.toggle('active', name === tabName);
@@ -668,6 +715,7 @@
         function renderVizitka(data) {
             stopChatPolling();
             setChatScreenMode(false);
+            setActiveNav('vizitka');
             let filled = 0;
             if (data.name) filled++;
             if (data.age) filled++;
@@ -705,6 +753,9 @@
 
             const store = loadChatsStore();
             const chatsCount = Object.keys(store).length;
+            const topChatsLabel = totalUnreadCount > 0
+                ? `💬 Чаты (${totalUnreadCount} нов.)`
+                : `💬 Чаты${chatsCount ? ` (${chatsCount})` : ''}`;
 
             const uniqueViewers = data.unique_viewers ?? 0;
             const activityStatus = data.activity_status || 'Недавно';
@@ -712,7 +763,7 @@
             const topButtonsHTML = isOwnProfile
                 ? `<div class="top-actions">
                         <button type="button" class="chats-icon-btn" onclick="openSwipeFeed()">🃏 Листать</button>
-                        <button type="button" class="chats-icon-btn" onclick="renderChatsList()">💬 Чаты${chatsCount ? ` (${chatsCount})` : ''}</button>
+                        <button type="button" id="top-chats-btn" class="chats-icon-btn" onclick="renderChatsList()">${topChatsLabel}</button>
                    </div>`
                 : '';
 
@@ -758,6 +809,7 @@
 
                 <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
             `;
+            updateUnreadBadges();
         }
 
         function openSwipeFeed(forceReload = false) {
@@ -927,11 +979,15 @@
             if (threads.length > 0) {
                 listHTML = threads.map(t => {
                     const lastMsg = t.lastMessage || (t.messages && t.messages.length ? t.messages[t.messages.length - 1].text : 'Диалог открыт');
+                    const unreadBadge = t.unreadCount > 0 ? `<span class="unread-pill">+${t.unreadCount}</span>` : '';
                     return `
                         <div class="match-card" onclick="openChatRoom('${t.peerId}')">
                             ${t.photo ? `<img src="${t.photo}" class="match-avatar">` : `<div class="match-avatar"></div>`}
                             <div class="match-meta">
-                                <div class="match-name">${t.name}</div>
+                                <div class="match-name-row">
+                                    <div class="match-name">${t.name}</div>
+                                    ${unreadBadge}
+                                </div>
                                 <div class="match-sub">${lastMsg}</div>
                             </div>
                         </div>
@@ -950,6 +1006,9 @@
                 .then(data => {
                     if (!data || !Array.isArray(data.threads)) return;
                     const store = loadChatsStore();
+                    for (const k of Object.keys(store)) {
+                        store[k].unreadCount = 0;
+                    }
                     for (const srvThread of data.threads) {
                         const pId = String(srvThread.peerId);
                         if (!store[pId]) {
@@ -957,17 +1016,23 @@
                                 peerId: pId,
                                 name: srvThread.name || `Собеседник #${pId}`,
                                 photo: srvThread.photo || '',
-                                messages: []
+                                messages: [],
+                                unreadCount: srvThread.unreadCount || 0
                             };
                         } else {
                             if (srvThread.name) store[pId].name = srvThread.name;
                             if (srvThread.photo) store[pId].photo = srvThread.photo;
+                            store[pId].unreadCount = srvThread.unreadCount || 0;
                         }
                         if (srvThread.lastMessage) {
                             store[pId].lastMessage = srvThread.lastMessage;
                         }
                     }
+                    totalUnreadCount = typeof data.totalUnread === 'number'
+                        ? data.totalUnread
+                        : Object.values(store).reduce((acc, item) => acc + (item.unreadCount || 0), 0);
                     saveChatsStore(store);
+                    updateUnreadBadges();
                     paintChatsList();
                 })
                 .catch(() => {});
@@ -976,7 +1041,7 @@
         function renderChatsList() {
             stopChatPolling();
             setChatScreenMode(false);
-            setActiveNav('vizitka');
+            setActiveNav('chats');
 
             document.getElementById('app').innerHTML = `
                 <div class="card">
@@ -1024,6 +1089,11 @@
                     const key = String(peerId);
                     if (!store[key]) return;
                     store[key].messages = data.messages;
+                    if (store[key].unreadCount) {
+                        totalUnreadCount = Math.max(0, totalUnreadCount - store[key].unreadCount);
+                        store[key].unreadCount = 0;
+                        updateUnreadBadges();
+                    }
                     if (data.messages.length > 0) {
                         store[key].lastMessage = data.messages[data.messages.length - 1].text;
                     }
@@ -1040,6 +1110,12 @@
             if (!thread) {
                 renderChatsList();
                 return;
+            }
+            if (thread.unreadCount) {
+                totalUnreadCount = Math.max(0, totalUnreadCount - thread.unreadCount);
+                thread.unreadCount = 0;
+                saveChatsStore(store);
+                updateUnreadBadges();
             }
             activePeer = thread;
 
@@ -1111,6 +1187,7 @@
         function renderReputation(data) {
             stopChatPolling();
             setChatScreenMode(false);
+            setActiveNav('reputation');
             const flags = data.flags || [];
             const vibes = data.vibes || [];
 
@@ -1163,6 +1240,7 @@
         function renderMatchesList() {
             stopChatPolling();
             setChatScreenMode(false);
+            setActiveNav('matches');
             let listHTML = `<div class="empty-text">Взаимных симпатий пока нет.</div>`;
             if (matchesList.length > 0) {
                 listHTML = matchesList.map(m => `
@@ -1225,6 +1303,8 @@
 
             if (tabName === 'vizitka') {
                 renderVizitka(profileData);
+            } else if (tabName === 'chats') {
+                renderChatsList();
             } else if (tabName === 'reputation') {
                 renderReputation(profileData);
             } else if (tabName === 'matches') {
@@ -1269,6 +1349,7 @@
                     profileData = data;
                     if (isOwnProfile) {
                         document.getElementById('bottom-nav').style.display = 'flex';
+                        syncThreadsFromServer();
                     }
 
                     if (chatPeerIdParam) {
