@@ -210,6 +210,21 @@
             background: rgba(156, 143, 150, 0.24);
             border-color: rgba(156, 143, 150, 0.72);
         }
+        .rewind-btn {
+            width: 100%;
+            margin-top: 10px;
+            padding: 10px 12px;
+            border-radius: 14px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            background: rgba(74, 62, 68, 0.65);
+            border: 1px solid rgba(156, 143, 150, 0.58);
+            color: #f6f2f4;
+        }
+        .rewind-btn:active {
+            transform: scale(0.98);
+        }
         .feed-counter {
             text-align: center;
             font-size: 12px;
@@ -574,6 +589,9 @@
         let feedQueue = [];
         let feedLoaded = false;
         let feedSending = false;
+        let canRewind = false;
+        let rewindPrice = 10;
+        let rewindPaying = false;
         let lastMatchNotice = null;
         const brokenPhotoIds = new Set();
         const refreshedPhotoIds = new Set();
@@ -887,6 +905,10 @@
                         return;
                     }
                     feedQueue = resData.candidates || [];
+                    canRewind = Boolean(resData.can_rewind);
+                    if (typeof resData.rewind_price === 'number') {
+                        rewindPrice = resData.rewind_price;
+                    }
                     feedLoaded = true;
                     renderSwipeCard();
                 })
@@ -900,6 +922,61 @@
                 });
         }
 
+        function buyRewindWithStars() {
+            if (rewindPaying || !canRewind) return;
+            rewindPaying = true;
+
+            fetch('/api/feed/rewind/invoice', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ uid: Number(uid) })
+            })
+            .then(res => res.json())
+            .then(resData => {
+                if (!resData.ok || !resData.invoice_link) {
+                    rewindPaying = false;
+                    Telegram.WebApp.showAlert(resData.error || 'Не удалось создать счёт на оплату звёздами.');
+                    return;
+                }
+
+                const applyRewoundCandidate = () => {
+                    fetch(`/api/feed/rewind/candidate/${uid}`)
+                        .then(r => r.json())
+                        .then(cData => {
+                            rewindPaying = false;
+                            if (cData && cData.candidate) {
+                                feedQueue = feedQueue.filter(item => String(item.id) !== String(cData.candidate.id));
+                                feedQueue.unshift(cData.candidate);
+                            }
+                            canRewind = Boolean(cData && cData.can_rewind);
+                            renderSwipeCard();
+                        })
+                        .catch(() => {
+                            rewindPaying = false;
+                            renderSwipeCard();
+                        });
+                };
+
+                if (typeof Telegram.WebApp.openInvoice === 'function') {
+                    Telegram.WebApp.openInvoice(resData.invoice_link, (status) => {
+                        if (status === 'paid') {
+                            setTimeout(applyRewoundCandidate, 700);
+                        } else {
+                            rewindPaying = false;
+                            renderSwipeCard();
+                        }
+                    });
+                } else {
+                    Telegram.WebApp.openLink(resData.invoice_link);
+                    setTimeout(applyRewoundCandidate, 2500);
+                }
+            })
+            .catch(() => {
+                rewindPaying = false;
+                Telegram.WebApp.showAlert('Ошибка соединения при создании счёта.');
+            });
+        }
+
         function renderSwipeCard() {
             const bannerHTML = lastMatchNotice
                 ? `<div class="match-banner">
@@ -909,6 +986,10 @@
                             <button type="button" class="small-back-btn" onclick="lastMatchNotice = null; renderSwipeCard();">Ок</button>
                         </div>
                    </div>`
+                : '';
+
+            const rewindBtnHTML = canRewind
+                ? `<button type="button" class="rewind-btn" onclick="buyRewindWithStars()">${rewindPaying ? '⏳ Открываем оплату...' : `⏪ Вернуть прошлую анкету (⭐️ ${rewindPrice})`}</button>`
                 : '';
 
             if (!feedQueue.length) {
@@ -924,6 +1005,7 @@
                                 <div class="empty-text">Новые подходящие анкеты пока закончились. Загляни позже или обнови ленту.</div>
                                 <button type="button" class="retry-btn" onclick="openSwipeFeed(true)">🔄 Обновить ленту</button>
                             </div>
+                            ${rewindBtnHTML}
                         </div>
                     </div>
                     <button class="close-btn" onclick="Telegram.WebApp.close()">❌ Закрыть</button>
@@ -975,6 +1057,8 @@
                             <button type="button" class="swipe-btn btn-pass" onclick="sendSwipeAction('pass')">👎 Пропуск</button>
                             <button type="button" class="swipe-btn btn-like" onclick="sendSwipeAction('like')">❤️ Лайк</button>
                         </div>
+
+                        ${rewindBtnHTML}
                     </div>
                 </div>
 
@@ -1006,6 +1090,9 @@
             .then(resData => {
                 feedQueue.shift();
                 matchesLoaded = false;
+                if (action === 'pass') {
+                    canRewind = true;
+                }
                 if (action === 'like' && resData && resData.matched) {
                     lastMatchNotice = {
                         id: current.id,
