@@ -33,7 +33,7 @@ def _chat_pair_key(uid1, uid2):
     return f"{a}:{b}"
 
 
-def build_candidate_payload(cand):
+def build_candidate_payload(cand, viewer_uid=None):
     c_prof = cand.get("profile", {})
     photo_url = None
     if c_prof.get("photo"):
@@ -45,6 +45,16 @@ def build_candidate_payload(cand):
                 photo_url = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
         except Exception:
             pass
+
+    already_flagged = False
+    if viewer_uid is not None:
+        try:
+            already_flagged = bool(flag_events_col.find_one({
+                "from_user_id": int(viewer_uid),
+                "target_user_id": int(cand["_id"])
+            }))
+        except Exception:
+            already_flagged = False
 
     return {
         "id": cand["_id"],
@@ -60,6 +70,7 @@ def build_candidate_payload(cand):
         "character": [CHARACTERS.get(c, c) for c in c_prof.get("character", [])],
         "activity_status": format_activity_status(cand.get("last_seen")),
         "unique_viewers": get_unique_viewers_count(cand),
+        "already_flagged": already_flagged,
     }
 
 
@@ -451,7 +462,7 @@ def api_get_feed(uid):
         scored.append((score, cand))
 
     scored.sort(key=lambda x: x[0], reverse=True)
-    feed_items = [build_candidate_payload(cand) for _, cand in scored]
+    feed_items = [build_candidate_payload(cand, viewer_uid=uid) for _, cand in scored]
 
     last_skipped_id = user.get("last_skipped_id")
     can_rewind = False
@@ -526,6 +537,102 @@ def api_feed_action():
     return jsonify({"ok": True, "matched": matched, "target_name": target_name})
 
 
+@app.post('/api/feed/vibe')
+def api_send_vibe():
+    data = request.get_json(silent=True) or {}
+    try:
+        sender_id = int(data.get("uid"))
+        target_id = int(data.get("target_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "uid and target_id must be integers"}), 400
+
+    vibe_key = str(data.get("vibe_key", "")).strip()
+    if vibe_key not in VIBES:
+        return jsonify({"error": "Неизвестный вайб"}), 400
+
+    if sender_id == target_id:
+        return jsonify({"error": "Себе отправить нельзя"}), 400
+
+    touch_activity(sender_id)
+    user = get_user(sender_id)
+    if not user or not user.get("profile"):
+        return jsonify({"error": "Профиль не найден"}), 404
+
+    if target_id in user.get("sent_vibes", []):
+        return jsonify({"error": "Ты уже отправлял ему знак, не будь навязчивым 🤫"}), 400
+
+    target = get_user(target_id)
+    if not target or not target.get("profile"):
+        return jsonify({"error": "Эта анкета уже удалена"}), 404
+
+    users_col.update_one({"_id": sender_id}, {"$addToSet": {"sent_vibes": target_id}})
+    users_col.update_one({"_id": target_id}, {"$inc": {f"received_vibes.{vibe_key}": 1}})
+
+    emoji, name, phrase = VIBES[vibe_key]
+    try:
+        kb = types.InlineKeyboardMarkup()
+        kb.add(
+            types.InlineKeyboardButton("👀 ПОСМОТРЕТЬ", callback_data=f"vibe_view_{sender_id}"),
+            types.InlineKeyboardButton("🎁 ОТПРАВИТЬ В ОТВЕТ", callback_data=f"vibe_reply_{sender_id}")
+        )
+        txt = (
+            f"🎁 <b>Тебе прилетел знак внимания!</b>\n\n"
+            f"<blockquote>Кто-то отправил тебе {emoji} <b>{name}</b>\n\n"
+            f"{phrase}</blockquote>\n\n"
+            f"Кажется, твоя анкета кого-то зацепила."
+        )
+        bot.send_message(target_id, txt, reply_markup=kb, parse_mode="HTML")
+    except Exception:
+        pass
+
+    return jsonify({"ok": True, "message": "Знак отправлен. Жди реакции 🤫"})
+
+
+@app.post('/api/feed/flag')
+def api_send_flag():
+    data = request.get_json(silent=True) or {}
+    try:
+        sender_id = int(data.get("uid"))
+        target_id = int(data.get("target_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "uid and target_id must be integers"}), 400
+
+    flag_key = str(data.get("flag_key", "")).strip()
+    if flag_key not in FLAGS:
+        return jsonify({"error": "Неизвестная метка"}), 400
+
+    if sender_id == target_id:
+        return jsonify({"error": "Себе метку повесить нельзя"}), 400
+
+    touch_activity(sender_id)
+    already_any_flag = flag_events_col.find_one({
+        "from_user_id": sender_id,
+        "target_user_id": target_id
+    })
+    if already_any_flag:
+        return jsonify({"error": "Ты уже вынес свой вердикт этому экземпляру. Одной метки достаточно."}), 400
+
+    emoji, title, caption = FLAGS[flag_key]
+    updated_target = users_col.find_one_and_update(
+        {"_id": target_id},
+        {"$inc": {f"flags_count.{flag_key}": 1}},
+        return_document=True,
+    )
+    if not updated_target:
+        return jsonify({"error": "Анкета удалена"}), 404
+
+    flag_events_col.insert_one({
+        "from_user_id": sender_id,
+        "target_user_id": target_id,
+        "flag_key": flag_key,
+        "title": f"{emoji} {title}",
+        "caption": caption,
+        "created_at": datetime.now(timezone.utc),
+    })
+
+    return jsonify({"ok": True, "message": f"Метка {emoji} {title} прилетела."})
+
+
 @app.post('/api/feed/rewind/invoice')
 def api_create_rewind_invoice():
     data = request.get_json(silent=True) or {}
@@ -580,7 +687,7 @@ def api_get_rewound_candidate(uid):
         return jsonify({"candidate": None, "can_rewind": False})
 
     return jsonify({
-        "candidate": build_candidate_payload(target),
+        "candidate": build_candidate_payload(target, viewer_uid=uid),
         "can_rewind": bool(user.get("last_skipped_id"))
     })
 
