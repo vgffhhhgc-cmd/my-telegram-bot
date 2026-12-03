@@ -1630,6 +1630,25 @@ def flag_set(call):
 
 
 # ================= МЕХАНИКА ВАЙБОВ =================
+def _edit_vibe_message(call, text, reply_markup):
+    if getattr(call.message, "content_type", None) == "photo":
+        bot.edit_message_caption(
+            text,
+            call.message.chat.id,
+            call.message.message_id,
+            reply_markup=reply_markup,
+            parse_mode="HTML",
+        )
+    else:
+        bot.edit_message_text(
+            text,
+            call.message.chat.id,
+            call.message.message_id,
+            reply_markup=reply_markup,
+            parse_mode="HTML",
+        )
+
+
 @bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_menu_"))
 def vibe_menu(call):
     uid = call.from_user.id
@@ -1657,7 +1676,8 @@ def vibe_menu(call):
         "<b>ЧТО ОТПРАВИМ?</b>\n\n"
         "<i>Иногда один символ говорит больше сообщения.</i>"
     )
-    bot.edit_message_caption(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
+    _edit_vibe_message(call, txt, kb)
+    bot.answer_callback_query(call.id)
 
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_back_"))
@@ -1672,7 +1692,7 @@ def vibe_back(call):
 
 
     txt, kb = get_candidate_view(target, call.from_user.id)
-    bot.edit_message_caption(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
+    _edit_vibe_message(call, txt, kb)
     bot.answer_callback_query(call.id)
 
 
@@ -1682,12 +1702,13 @@ def vibe_send(call):
     sender_id = call.from_user.id
     touch_activity(sender_id)
     target_id = int(parts[2])
-    vibe_key = parts[3]
+    vibe_key = "_".join(parts[3:])
 
+    if vibe_key not in VIBES:
+        return bot.answer_callback_query(call.id, "Неизвестный вайб.", show_alert=True)
 
-    user = get_user(sender_id)
-    if target_id in user.get("sent_vibes", []):
-        return bot.answer_callback_query(call.id, "Ты уже отправлял ему знак, не будь навязчивым 🤫", show_alert=True)
+    if sender_id == target_id:
+        return bot.answer_callback_query(call.id, "Себе отправить нельзя.", show_alert=True)
 
 
     users_col.update_one({"_id": sender_id}, {"$addToSet": {"sent_vibes": target_id}})
@@ -1716,8 +1737,12 @@ def vibe_send(call):
         pass
 
 
-    bot.delete_message(call.message.chat.id, call.message.message_id)
+    try:
+        bot.delete_message(call.message.chat.id, call.message.message_id)
+    except Exception:
+        pass
     bot.send_message(call.message.chat.id, "Знак отправлен. Жди реакции 🤫")
+    bot.answer_callback_query(call.id)
 
 
     if sender_id in pending_search and "queue" in pending_search[sender_id]:
@@ -1735,7 +1760,10 @@ def vibe_view(call):
         return bot.answer_callback_query(call.id, "Этот пользователь уже удалил анкету 🥀", show_alert=True)
 
 
-    bot.delete_message(call.message.chat.id, call.message.message_id)
+    try:
+        bot.delete_message(call.message.chat.id, call.message.message_id)
+    except Exception:
+        pass
 
 
     txt = (
@@ -1767,6 +1795,9 @@ def vibe_reply(call):
     uid = call.from_user.id
     touch_activity(uid)
 
+    if uid == target_id:
+        return bot.answer_callback_query(call.id, "Себе отправить нельзя.", show_alert=True)
+
 
     kb = types.InlineKeyboardMarkup(row_width=3)
     buttons = []
@@ -1782,13 +1813,17 @@ def vibe_reply(call):
         "Что отправим обратно?\n\n"
         "<b>ЧТО ОТПРАВИМ?</b>"
     )
-    bot.edit_message_caption(txt, call.message.chat.id, call.message.message_id, reply_markup=kb, parse_mode="HTML")
+    _edit_vibe_message(call, txt, kb)
+    bot.answer_callback_query(call.id)
 
 
 @bot.callback_query_handler(func=lambda c: c.data == "close_message")
 def close_message(call):
     touch_activity(call.from_user.id)
-    bot.delete_message(call.message.chat.id, call.message.message_id)
+    try:
+        bot.delete_message(call.message.chat.id, call.message.message_id)
+    except Exception:
+        pass
 
 
 # ================= ЗАПУСК =================
