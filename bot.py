@@ -11,7 +11,7 @@ TOKEN = os.environ.get("BOT_TOKEN")
 MONGO_URI = os.environ.get("MONGO_URI")
 
 WEBAPP_URL = "https://my-telegram-bot-xso1.onrender.com"
-REWIND_STARS_PRICE = 10
+REWIND_STARS_PRICE = 1  # временно 1 звезда для теста, потом верни 10
 
 if not TOKEN or not MONGO_URI:
     raise SystemExit(1)
