@@ -500,6 +500,9 @@
             font-size: 14px;
             outline: none;
         }
+        .chat-input:focus {
+            border-color: #cfc5ca;
+        }
         .send-btn {
             padding: 9px 14px;
             background: rgba(156, 143, 150, 0.22);
@@ -714,6 +717,16 @@
             modal.style.display = 'flex';
         }
 
+        function openFeedCandidatePicker(mode) {
+            const current = feedQueue && feedQueue[0];
+            const senderId = getActorUid();
+            if (!current || !senderId || String(senderId) === String(current.id)) return;
+
+            currentDisplayedUid = current.id;
+            currentDisplayedData = current;
+            openProfilePicker(mode);
+        }
+
         function closeProfilePicker() {
             const modal = document.getElementById('profile-picker-modal');
             if (modal) modal.style.display = 'none';
@@ -750,8 +763,13 @@
                     return;
                 }
                 if (currentDisplayedData) currentDisplayedData.already_flagged = true;
+                if (feedQueue && feedQueue[0] && String(feedQueue[0].id) === String(targetId)) {
+                    feedQueue[0].already_flagged = true;
+                }
                 const flagBtn = document.getElementById('btn-prof-flag');
                 if (flagBtn) flagBtn.style.display = 'none';
+                const feedFlagBtn = document.getElementById('btn-feed-flag');
+                if (feedFlagBtn) feedFlagBtn.style.display = 'none';
                 showAlert(data.message || 'Метка прилетела.');
             })
             .catch(() => {
@@ -1177,6 +1195,20 @@
             }
 
             const cand = feedQueue[0];
+            currentDisplayedUid = cand.id;
+            currentDisplayedData = cand;
+
+            const showPeerActions = Boolean(cand.id) && (!viewerId || String(viewerId) !== String(cand.id));
+            const flagBtnFeedHTML = cand.already_flagged
+                ? ''
+                : `<button type="button" id="btn-feed-flag" class="profile-action-btn" onclick="openFeedCandidatePicker('flag')">⚫ Кинуть метку</button>`;
+            const feedExtraActionsHTML = showPeerActions
+                ? `<div class="profile-extra-actions">
+                        <button type="button" id="btn-feed-vibe" class="profile-action-btn" onclick="openFeedCandidatePicker('vibe')">🎁 Отправить вайб</button>
+                        ${flagBtnFeedHTML}
+                   </div>`
+                : '';
+
             const moodLabel = cand.mood && MOODS[cand.mood] ? `<div class="mood-badge">💭 ${MOODS[cand.mood]}</div>` : '<div></div>';
 
             const tags = [];
@@ -1219,6 +1251,8 @@
                             <button type="button" class="swipe-btn btn-pass" onclick="sendSwipeAction('pass')">👎 Пропуск</button>
                             <button type="button" class="swipe-btn btn-like" onclick="sendSwipeAction('like')">❤️ Лайк</button>
                         </div>
+
+                        ${feedExtraActionsHTML}
 
                         ${rewindBtnHTML}
                     </div>
@@ -1647,4 +1681,4 @@
         loadProfile();
     </script>
 </body>
-</html>
+    </html>
