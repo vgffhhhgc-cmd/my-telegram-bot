@@ -2,6 +2,7 @@ import os
 from io import BytesIO
 from datetime import datetime, timezone
 from flask import Flask, send_from_directory, jsonify, request
+from PIL import Image, ImageFilter
 import requests
 import telebot
 from telebot import types
@@ -1658,10 +1659,22 @@ def _prepare_incognito_photo(photo_val):
     if photo_str.startswith("http"):
         resp = requests.get(photo_str, timeout=10)
         resp.raise_for_status()
-        bio = BytesIO(resp.content)
-        bio.name = "incognito.jpg"
-        return bio
-    return photo_str
+        raw_bytes = resp.content
+    else:
+        file_info = bot.get_file(photo_str)
+        url = f"https://api.telegram.org/file/bot{TOKEN}/{file_info.file_path}"
+        resp = requests.get(url, timeout=10)
+        resp.raise_for_status()
+        raw_bytes = resp.content
+
+    with Image.open(BytesIO(raw_bytes)) as img:
+        rgb_img = img.convert("RGB")
+        blurred = rgb_img.filter(ImageFilter.GaussianBlur(radius=32))
+        out = BytesIO()
+        out.name = "incognito_blur.jpg"
+        blurred.save(out, format="JPEG", quality=80)
+        out.seek(0)
+        return out
 
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("vibe_menu_"))
@@ -1802,7 +1815,6 @@ def vibe_view(call):
                 caption=txt,
                 reply_markup=kb,
                 parse_mode="HTML",
-                has_spoiler=True,
             )
         else:
             bot.send_message(call.message.chat.id, txt, reply_markup=kb, parse_mode="HTML")
