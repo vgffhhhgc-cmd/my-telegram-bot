@@ -1859,7 +1859,7 @@ def vibe_reply(call):
     for key, val in VIBES.items():
         buttons.append(types.InlineKeyboardButton(val[0], callback_data=f"vibe_send_{target_id}_{key}"))
     kb.add(*buttons)
-    kb.add(types.InlineKeyboardButton("⬅️ Отмена", callback_data=f"vibe_view_{target_id}"))
+    kb.add(types.InlineKeyboardButton("❌ Отмена", callback_data="close_message"))
 
     txt = (
         "⟡ <b>VIBE DELIVERY</b> ⟡\n\n"
@@ -1867,7 +1867,7 @@ def vibe_reply(call):
         "Что отправим обратно?\n\n"
         "<b>ЧТО ОТПРАВИМ?</b>"
     )
-    _edit_vibe_message(call, txt, kb)
+    bot.send_message(call.message.chat.id, txt, reply_markup=kb, parse_mode="HTML")
     bot.answer_callback_query(call.id)
 
 
